@@ -324,7 +324,7 @@ function Footage({ spec, cuts }: { spec: VideoSpec; cuts: FootageCut[] }) {
     <AbsoluteFill>
       <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: GRADE[look?.grade ?? "natural"] }}>
         {cuts.map((c, i) => (
-          <Sequence key={i} from={Math.round(c.from * fps)} durationInFrames={Math.max(1, Math.round((c.to - c.from) * fps))} name={`clip ${i + 1}`}>
+          <Sequence key={i} from={Math.round(c.from * fps)} durationInFrames={Math.max(1, Math.round((c.to - c.from) * fps))} premountFor={fps} name={`clip ${i + 1}`}>
             <OffthreadVideo src={c.src} muted trimBefore={Math.round(c.offset * fps)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           </Sequence>
         ))}
