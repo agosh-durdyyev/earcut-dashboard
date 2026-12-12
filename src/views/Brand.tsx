@@ -122,7 +122,7 @@ export default function BrandView() {
             <Field label="Artist name" value={draft.artist} required maxLength={120} onChange={(value) => update("artist", value)} />
             <Field label="Genre or scene" {...detail("genre")} maxLength={120} placeholder="e.g. Romanian dance-pop, club and festival circuit" />
             <Field label="Short bio" {...detail("bio")} maxLength={800} rows={3} placeholder="Where the artist is from, what they make, and what sets them apart" />
-            <Field label="Artist or label website" value={draft.sourceUrl} maxLength={500} url placeholder="artist.com or a label roster page" onChange={(value) => update("sourceUrl", value)} />
+            <Field label="Website, Linktree or label page" value={draft.sourceUrl} maxLength={500} url placeholder="artist.com, linktr.ee/artist or a label roster page" onChange={(value) => update("sourceUrl", value)} />
             <Button type="button" variant="soft" disabled={!draft.artist.trim() || !draft.sourceUrl.trim()} onClick={analyze}>
               {busy === "reading" ? <Spinner /> : <Sparkles size={16} />} {busy === "reading" ? "Reading website…" : "Fill from website"}
             </Button>

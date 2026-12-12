@@ -16,6 +16,7 @@ export function Onboarding() {
   const [step, setStep] = useState(0);
   const [artist, setArtist] = useState("");
   const [site, setSite] = useState("");
+  const [socials, setSocials] = useState({ instagram: "", tiktok: "", youtube: "" });
   const [reading, setReading] = useState<"" | "reading" | "done" | "failed">("");
   const [songId, setNewSong] = useState<string>();
 
@@ -30,7 +31,12 @@ export function Onboarding() {
       setReading("reading");
       const source = { artist: artist.trim(), sourceUrl: url };
       api<Record<string, unknown>>("/brand-kits/analyze", { method: "POST", body: JSON.stringify(source) })
-        .then((draft) => api("/brand-kits", { method: "POST", body: JSON.stringify({ ...draft, ...source }) }))
+        .then((draft) => {
+          const links = Object.values(socials).map((v) => v.trim()).filter(Boolean);
+          const details = { ...((draft.details as Record<string, string> | undefined) ?? {}) };
+          if (links.length) details.socialLinks = [details.socialLinks, ...links].filter(Boolean).join("\n").slice(0, 800);
+          return api("/brand-kits", { method: "POST", body: JSON.stringify({ ...draft, ...source, details }) });
+        })
         .then(() => setReading("done"), () => setReading("failed"));
     }
     setStep(1);
@@ -56,11 +62,17 @@ export function Onboarding() {
 
         {step === 0 && (
           <form onSubmit={aboutYou} className="space-y-5">
-            <div><h2 className="text-2xl font-bold">Let's make your first videos</h2><p className="mt-1 text-sm text-paper/60">Tell us who you are. We read your site for shows, releases and style, so the videos sound like you.</p></div>
+            <div><h2 className="text-2xl font-bold">Let's make your first videos</h2><p className="mt-1 text-sm text-paper/60">Tell us who you are. Add your site or Linktree and socials. We read them for shows, releases and style, so the videos sound like you.</p></div>
             <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist name</span>
               <input value={artist} onChange={(e) => setArtist(e.target.value)} autoFocus placeholder="e.g. The Motans" className="min-h-11 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
-            <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Website (optional)</span>
-              <input value={site} onChange={(e) => setSite(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="themotans.com" className="min-h-11 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
+            <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Website or Linktree</span>
+              <input value={site} onChange={(e) => setSite(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="themotans.com or linktr.ee/themotans" className="min-h-11 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([["instagram", "Instagram", "instagram.com/…"], ["tiktok", "TikTok", "tiktok.com/@…"], ["youtube", "YouTube", "youtube.com/@…"]] as const).map(([k, label, ph]) => (
+                <label key={k} className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">{label}</span>
+                  <input value={socials[k]} onChange={(e) => setSocials({ ...socials, [k]: e.target.value })} inputMode="url" autoCapitalize="none" placeholder={ph} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-sm" /></label>
+              ))}
+            </div>
             <div className="flex items-center justify-between gap-3">
               <button type="button" onClick={() => setStep(1)} className="text-sm text-paper/55 hover:text-paper">Skip this</button>
               <Button type="submit" className="min-h-11 px-6">Next</Button>
