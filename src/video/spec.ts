@@ -42,5 +42,6 @@ export type SpecLook = {
   transition: "cut" | "flash" | "punch" | "fade";
   textCase: "none" | "upper" | "lower";
   vignette: number;
+  aiLabel?: boolean;
 };
 export type FootageCut = { src: string; from: number; to: number; offset: number };

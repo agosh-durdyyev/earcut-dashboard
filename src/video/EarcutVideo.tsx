@@ -50,7 +50,7 @@ export function EarcutVideo({ spec, audioUrl, voiceoverUrl }: EarcutVideoProps) 
       ))}
       <Filter kind={spec.style.filter} />
       {spec.style.look && <GradeOverlay look={spec.style.look} />}
-      <VideoBrand voiceLabel={voice?.label} />
+      <VideoBrand voiceLabel={voice?.label} aiLabel={!!spec.style.look?.aiLabel} />
       {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round(spec.song.start * fps)} volume={volume} />}
       {voice && voiceoverUrl && (
         <Sequence name="AI voice" from={Math.round(voice.start * fps)} durationInFrames={Math.ceil((voice.end - voice.start) * fps)}>
@@ -367,12 +367,13 @@ function Filter({ kind }: { kind: VideoSpec["style"]["filter"] }) {
   return null;
 }
 
-function VideoBrand({ voiceLabel }: { voiceLabel?: VoiceoverLayer["label"] }) {
+function VideoBrand({ voiceLabel, aiLabel }: { voiceLabel?: VoiceoverLayer["label"]; aiLabel: boolean }) {
+  const tag = [aiLabel && "AI-assisted", voiceLabel].filter(Boolean).join(" · ");
   return (
     <AbsoluteFill style={{ alignItems: "flex-start", justifyContent: "flex-start", padding: "192px 0 0 90px", pointerEvents: "none" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "2px 18px 2px 8px", borderRadius: 18, background: "rgba(0,0,0,0.62)" }}>
         <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 202, height: 75, objectFit: "contain" }} />
-        {voiceLabel && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 14, color: "#fff", fontSize: 26, fontWeight: 700 }}>{voiceLabel}</span>}
+        {tag && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 14, color: "#fff", fontSize: 26, fontWeight: 700 }}>{tag}</span>}
       </div>
     </AbsoluteFill>
   );

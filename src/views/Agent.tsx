@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowUp, CalendarDays, Check, CircleAlert, MessageSquareText, Plus, Wrench } from "lucide-react";
+import { ArrowUp, CalendarDays, Check, CircleAlert, Clapperboard, Copy, Link2, MessageSquareText, Palette, Plus, Sparkles, Wrench } from "lucide-react";
 import { api, streamPost, TEMPLATE_LABEL } from "../api";
 import { useStudio } from "../store";
 import { Button, MarketBadge, Select, Spinner } from "../ui";
@@ -11,12 +11,20 @@ type ChatSummary = { chatId: string; title: string; updatedAt: string };
 const SUGGESTIONS = [
   "Write 3 POV hooks for the selected song",
   "Plan the release week in Romania, Spain and Turkey",
-  "Approve every release-day post",
+  "Make the videos more cinematic, with word-by-word lyrics",
   "Make the Spanish hooks more playful",
+];
+// Composer shortcuts (like a media toolbar): each one drafts a message to finish and send.
+const QUICK: { icon: typeof Sparkles; label: string; draft?: string; to?: string }[] = [
+  { icon: Link2, label: "Add song from link", to: "/songs" },
+  { icon: CalendarDays, label: "Plan release week", draft: "Plan the release week for the selected song in " },
+  { icon: Sparkles, label: "Write hooks", draft: "Write 5 hooks for the selected song that " },
+  { icon: Palette, label: "Change the look", draft: "Change the look of the selected plan's videos: " },
+  { icon: Clapperboard, label: "Open videos", to: "/videos" },
 ];
 const TOOL_LABEL: Record<string, string> = {
   list_songs: "Looked at your songs", get_song: "Read the song", write_hooks: "Wrote hooks", list_plans: "Looked at your plans",
-  get_plan: "Read the plan", create_plan: "Planned the release week", update_post: "Updated a post", set_release_date: "Set the release date",
+  get_plan: "Read the plan", create_plan: "Planned the release week", update_post: "Updated a post", set_release_date: "Set the release date", set_look: "Changed the video look",
 };
 
 export default function AgentView() {
@@ -25,6 +33,7 @@ export default function AgentView() {
   const [chatId, setChatId] = useState<string>("new");
   const [ui, setUi] = useState<Ui[]>([]);
   const [text, setText] = useState("");
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -109,12 +118,20 @@ export default function AgentView() {
             )}
             {ui.map((m, i) => m.role === "tool" ? <ToolCard key={i} t={m} />
               : m.role === "user" ? <div key={i} className="flex justify-end"><p className="max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-paper px-4 py-2.5 text-ink">{m.text}</p></div>
-              : <Prose key={i} text={m.text} />)}
+              : <div key={i} className="group"><Prose text={m.text} />
+                  <button type="button" onClick={() => void navigator.clipboard.writeText(m.text)} aria-label="Copy reply" title="Copy"
+                    className="mt-1 grid size-8 place-items-center rounded-lg text-paper/40 opacity-0 transition hover:bg-white/[0.06] hover:text-paper group-hover:opacity-100 focus-visible:opacity-100"><Copy size={14} /></button></div>)}
             {busy && ui[ui.length - 1]?.role === "user" && <p className="flex items-center gap-2 text-sm text-paper/50"><Spinner /> Thinking…</p>}
             <div ref={end} />
           </div>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="border-t border-white/[0.07] p-4">
+          <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-1.5">
+            {QUICK.map((q) => (
+              <button key={q.label} type="button" onClick={() => (q.to ? navigate(q.to) : (setText(q.draft!), document.querySelector<HTMLTextAreaElement>("textarea[aria-label=Message]")?.focus()))}
+                className="flex min-h-8 items-center gap-1.5 rounded-lg bg-white/[0.05] px-2.5 text-xs font-medium text-paper/75 hover:bg-white/10 hover:text-paper"><q.icon size={13} /> {q.label}</button>
+            ))}
+          </div>
           <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl bg-ink p-2 ring-1 ring-white/10 focus-within:ring-leaf">
             <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }}
               rows={1} placeholder="Ask the agent… e.g. “move all drop-day posts in Spain to 21:00”" aria-label="Message"

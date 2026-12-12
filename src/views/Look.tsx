@@ -27,7 +27,7 @@ const OPTIONS: { key: keyof Brief; label: string; items: [string, string][] }[] 
 ];
 export const optionLabel = (key: string, value: string) => OPTIONS.find((o) => o.key === key)?.items.find(([v]) => v === value)?.[1] ?? value;
 
-export const defaultBrief = (): Brief => ({ vibe: "auto", font: "auto", lyricStyle: "auto", grade: "auto", pace: "auto", background: "footage" });
+export const defaultBrief = (): Brief => ({ vibe: "auto", font: "auto", lyricStyle: "auto", grade: "auto", pace: "auto", background: "footage", aiLabel: false });
 
 export function BriefPicker({ value, onChange, footage }: { value: Brief; onChange(b: Brief): void; footage: boolean }) {
   const [more, setMore] = useState(false);
@@ -69,6 +69,10 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
           className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-sm placeholder:text-paper/30" />
       )}
 
+      <label className="flex items-center gap-2 text-xs text-paper/60">
+        <input type="checkbox" checked={!!value.aiLabel} onChange={(e) => set({ aiLabel: e.target.checked })} className="accent-leaf" />
+        Show a small “AI-assisted” tag on the videos (the Studio and the download pack always label them)
+      </label>
       <button type="button" onClick={() => setMore(!more)} className="text-xs font-medium text-leaf hover:underline">
         {more ? "Hide fine-tuning" : `Fine-tune the look${fixed ? ` (${fixed} fixed)` : ""}`}
       </button>
