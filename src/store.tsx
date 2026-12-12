@@ -6,7 +6,7 @@ type Studio = {
   songs: SongSummary[]; plans: PlanSummary[]; markets: Record<string, Market>;
   songId?: string; planId?: string; marketFilter: string[];
   setSongId(id?: string): void; setPlanId(id?: string): void; setMarketFilter(m: string[]): void;
-  refresh(): Promise<void>; loaded: boolean;
+  refresh(): Promise<void>; loaded: boolean; loadErrors: { songs: boolean; plans: boolean };
 };
 const Ctx = createContext<Studio | null>(null);
 const KEY = "earcut.studio";
@@ -22,20 +22,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [planId, setPlanId] = useState<string | undefined>(saved.planId);
   const [marketFilter, setMarketFilter] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadErrors, setLoadErrors] = useState({ songs: false, plans: false });
 
   const refresh = useCallback(async () => {
-    const [s, p, m] = await Promise.all([
+    const [songsResult, plansResult, marketsResult] = await Promise.allSettled([
       api<{ songs: SongSummary[] }>("/songs"), api<{ plans: PlanSummary[] }>("/plans"), api<{ markets: Record<string, Market> }>("/markets"),
     ]);
-    setSongs(s.songs); setPlans(p.plans); setMarkets(m.markets); setLoaded(true);
-    setSongId((cur) => (cur && s.songs.some((x) => x.songId === cur) ? cur : s.songs[0]?.songId));
-    setPlanId((cur) => (cur && p.plans.some((x) => x.planId === cur) ? cur : p.plans[0]?.planId));
+    if (songsResult.status === "fulfilled") {
+      const { songs } = songsResult.value;
+      setSongs(songs);
+      setSongId((cur) => (cur && songs.some((x) => x.songId === cur) ? cur : songs[0]?.songId));
+    }
+    if (plansResult.status === "fulfilled") {
+      const { plans } = plansResult.value;
+      setPlans(plans);
+      setPlanId((cur) => (cur && plans.some((x) => x.planId === cur) ? cur : plans[0]?.planId));
+    }
+    if (marketsResult.status === "fulfilled") setMarkets(marketsResult.value.markets);
+    setLoadErrors({ songs: songsResult.status === "rejected", plans: plansResult.status === "rejected" });
+    setLoaded(true);
   }, []);
 
-  useEffect(() => { refresh().catch(() => setLoaded(true)); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ songId, planId })); } catch { /* ignore */ } }, [songId, planId]);
 
-  return <Ctx.Provider value={{ songs, plans, markets, songId, planId, marketFilter, setSongId, setPlanId, setMarketFilter, refresh, loaded }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ songs, plans, markets, songId, planId, marketFilter, setSongId, setPlanId, setMarketFilter, refresh, loaded, loadErrors }}>{children}</Ctx.Provider>;
 }
 
 export function useStudio() {

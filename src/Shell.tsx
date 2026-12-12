@@ -5,7 +5,7 @@ import { StudioProvider } from "./store";
 import CalendarView from "./views/Calendar";
 import AgentView from "./views/Agent";
 import SongsView from "./views/Songs";
-import Soon from "./views/Soon";
+import BrandView from "./views/Brand";
 import VideosView from "./views/Videos";
 
 const NAV = [
@@ -22,14 +22,14 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
   const title = TITLES["/" + pathname.split("/")[1]] ?? "Studio";
   return (
     <StudioProvider>
-      <div className="flex h-screen gap-2 bg-ink p-2 text-paper">
-        <nav aria-label="Studio" className="flex w-[76px] shrink-0 flex-col items-center rounded-2xl bg-panel py-4">
+      <div className="flex h-dvh gap-2 bg-ink p-2 text-paper">
+        <nav aria-label="Studio" className="flex w-14 shrink-0 flex-col items-center overflow-y-auto rounded-2xl bg-panel py-3 sm:w-[76px] sm:py-4">
           <a href="https://earcut.com" className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-ink" aria-label="Earcut home">
             <img src="/favicon.svg" alt="" className="h-9 w-9" />
           </a>
           <div className="flex flex-col gap-1.5">
             {NAV.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `flex w-[64px] flex-col items-center gap-1 rounded-xl py-2 text-[10.5px] font-medium transition ${isActive ? "bg-paper text-ink" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
+              <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-11 w-12 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition sm:w-16 sm:text-[10.5px] ${isActive ? "bg-paper text-ink" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
                 <Icon size={19} strokeWidth={1.8} /><span className="w-full px-1 text-center leading-tight">{label}</span>
               </NavLink>
             ))}
@@ -41,9 +41,9 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
           </div>
         </nav>
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel">
-          <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/[0.07] px-6">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-4 sm:h-16 sm:px-6">
             <h1 className="text-xl font-bold">{title}</h1>
-            <span className="text-sm text-paper/50">{user.name ?? user.email}</span>
+            <span className="truncate text-sm text-paper/60">{user.name ?? user.email}</span>
           </header>
           <main className="min-h-0 flex-1">
             <Routes>
@@ -52,7 +52,7 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
               <Route path="/agent" element={<AgentView />} />
               <Route path="/songs" element={<SongsView />} />
               <Route path="/videos" element={<VideosView />} />
-              <Route path="/brand" element={<Soon kind="brand" />} />
+              <Route path="/brand" element={<BrandView />} />
               <Route path="*" element={<Navigate to="/calendar" replace />} />
             </Routes>
           </main>

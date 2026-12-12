@@ -50,6 +50,7 @@ export type Post = { day: number; time: string; template: string; hook: string; 
 export type MarketPlan = { market: string; name: string; language: string; tz: string; localNote: string; posts: Post[] };
 export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[] };
 export type PlanSummary = { planId: string; songId?: string; song: { artist: string; title: string }; markets: string[]; releaseDate?: string; createdAt: string };
+export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string };
 
 export const TEMPLATE_LABEL: Record<string, string> = { pov_text: "POV text", reply_to_fan: "Reply to fan", green_screen: "Green screen", lyric_react: "Lyric react" };
 export const MARKET_COLOR: Record<string, string> = {
@@ -58,4 +59,4 @@ export const MARKET_COLOR: Record<string, string> = {
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 import type { VideoSpec } from "./video/spec";
-export type Video = { videoId: string; planId: string; market: string; index: number; template: string; status: "draft" | "queued" | "rendering" | "ready" | "failed"; error: string | null; version: number; renderedVersion: number | null; progress: number | null; downloadUrl: string | null; stale: boolean; spec: VideoSpec; audioUrl: string };
+export type Video = { videoId: string; planId: string; market: string; index: number; template: string; status: "draft" | "queued" | "rendering" | "ready" | "failed"; error: string | null; version: number; renderedVersion: number | null; progress: number | null; downloadUrl: string | null; stale: boolean; spec: VideoSpec; audioUrl: string; voiceoverUrl?: string };

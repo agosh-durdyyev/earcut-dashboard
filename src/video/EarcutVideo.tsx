@@ -1,34 +1,88 @@
-import { AbsoluteFill, Html5Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Html5Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont } from "@remotion/google-fonts/Inter";
-import type { Layer, Scene, VideoSpec } from "./spec";
+import type { Layer, Line, Scene, VideoSpec, VoiceoverLayer } from "./spec";
 
 // One component draws any VideoSpec. Used by the browser preview (@remotion/player) and the server renderer.
 // Layout keeps text inside TikTok/Reels safe zones (top ~12%, bottom ~22%, right ~12% are covered by app UI).
 
 const { fontFamily } = loadFont("normal", { weights: ["600", "800", "900"], subsets: ["latin", "latin-ext"] });
 
-export type EarcutVideoProps = { spec: VideoSpec; audioUrl?: string };
+export type EarcutVideoProps = { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string };
 
 export const durationFrames = (spec: VideoSpec) => Math.max(1, Math.ceil((spec.song.end - spec.song.start) * spec.format.fps));
 
-export function EarcutVideo({ spec, audioUrl }: EarcutVideoProps) {
+export function EarcutVideo({ spec, audioUrl, voiceoverUrl }: EarcutVideoProps) {
   const { fps } = spec.format;
+  const time = useCurrentFrame() / fps;
+  const voice = voiceoverUrl ? spec.voiceover : undefined;
+  const narrating = !!voice && time >= voice.start && time < voice.end;
+  const volume = voice ? musicVolume(time, voice) : 1;
   return (
     <AbsoluteFill style={{ background: spec.style.bg[0], fontFamily, color: spec.style.text }}>
       {spec.scenes.map((s) => (
         <Sequence key={s.id} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round((s.end - s.start) * fps))} name={`${s.role} ${s.id}`}>
-          <SceneView scene={s} spec={spec} />
+          <SceneView scene={s} spec={spec} narrating={narrating} voiced={!!voice} />
         </Sequence>
       ))}
       <Filter kind={spec.style.filter} />
-      <AiLabel />
-      {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round(spec.song.start * fps)} />}
+      <VideoBrand voiceLabel={voice?.label} />
+      {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round(spec.song.start * fps)} volume={volume} />}
+      {voice && voiceoverUrl && (
+        <Sequence name="AI voice" from={Math.round(voice.start * fps)} durationInFrames={Math.ceil((voice.end - voice.start) * fps)}>
+          <Html5Audio src={voiceoverUrl} playbackRate={voice.rate} volume={0.9} />
+          <VoiceoverCaptions words={voice.words} rate={voice.rate} accent={spec.style.accent} />
+        </Sequence>
+      )}
     </AbsoluteFill>
   );
 }
 
-function SceneView({ scene, spec }: { scene: Scene; spec: VideoSpec }) {
-  return <AbsoluteFill>{scene.layers.map((l) => <LayerView key={l.id} layer={l} spec={spec} scene={scene} />)}</AbsoluteFill>;
+function SceneView({ scene, spec, narrating, voiced }: { scene: Scene; spec: VideoSpec; narrating: boolean; voiced: boolean }) {
+  return (
+    <AbsoluteFill>{scene.layers.map((layer) => {
+      if (narrating && layer.type === "lyrics") return null;
+      if (voiced && layer.type === "text" && layer.role === "story") {
+        if (narrating && scene.role === "body") return null;
+        if (scene.role === "hook") layer = { ...layer, position: "top" };
+      }
+      return <LayerView key={layer.id} layer={layer} spec={spec} scene={scene} />;
+    })}</AbsoluteFill>
+  );
+}
+
+function musicVolume(time: number, voice: VoiceoverLayer) {
+  const start = voice.start + voice.words[0].t / voice.rate;
+  const end = voice.end;
+  return interpolate(time, [start - 0.18, start, end, end + 0.28], [1, 0.15, 0.15, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+}
+
+function VoiceoverCaptions({ words, rate, accent }: { words: Line[]; rate: number; accent: string }) {
+  const { fps } = useVideoConfig();
+  const time = useCurrentFrame() / fps * rate;
+  const phrases: Line[][] = [];
+  for (const word of words) {
+    const phrase = phrases.at(-1);
+    const previous = phrase?.at(-1);
+    if (!phrase || !previous || phrase.length === 4 || word.t - previous.end > 0.4) phrases.push([word]);
+    else phrase.push(word);
+  }
+  const phrase = phrases.find((group, i) => {
+    const end = Math.min(group.at(-1)!.end + 0.12, phrases[i + 1]?.[0].t ?? Infinity);
+    return time >= group[0].t && time < end;
+  });
+  if (!phrase) return null;
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-end", padding: "0 130px 615px 90px" }}>
+      <div style={{ background: "#151515", color: "white", borderRadius: 22, padding: "15px 26px", maxWidth: "100%",
+        fontSize: 64, fontWeight: 800, lineHeight: 1.2, textAlign: "center", overflowWrap: "anywhere" }}>
+        {phrase.map((word, i) => (
+          <span key={i} style={{ color: time >= word.t && time < word.end ? accent : undefined }}>{i > 0 ? " " : ""}{word.text}</span>
+        ))}
+      </div>
+    </AbsoluteFill>
+  );
 }
 
 // Time helpers: frame inside the Sequence -> seconds inside the whole video
@@ -174,10 +228,15 @@ function Filter({ kind }: { kind: VideoSpec["style"]["filter"] }) {
   return null;
 }
 
-function AiLabel() {
+function VideoBrand({ voiceLabel }: { voiceLabel?: VoiceoverLayer["label"] }) {
   return (
-    <AbsoluteFill style={{ alignItems: "flex-start", justifyContent: "flex-start", padding: "190px 0 0 70px" }}>
-      <div style={{ background: "rgba(0,0,0,0.45)", color: "#fff", fontSize: 26, fontWeight: 700, padding: "8px 16px", borderRadius: 10, letterSpacing: 0.5 }}>AI-assisted</div>
+    <AbsoluteFill style={{ alignItems: "flex-start", justifyContent: "flex-start", padding: "192px 0 0 90px", pointerEvents: "none" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "2px 18px 2px 8px", borderRadius: 18, background: "rgba(0,0,0,0.62)" }}>
+        <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 202, height: 75, objectFit: "contain" }} />
+        <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 14, color: "#fff", fontSize: 26, fontWeight: 700 }}>
+          {voiceLabel ? `AI-assisted · ${voiceLabel}` : "AI-assisted"}
+        </span>
+      </div>
     </AbsoluteFill>
   );
 }

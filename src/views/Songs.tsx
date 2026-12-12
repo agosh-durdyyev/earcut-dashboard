@@ -4,20 +4,28 @@ import { CalendarDays, Music2, Pause, Play, Sparkles, Upload } from "lucide-reac
 import { api, API, fmtTime, type Song } from "../api";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
-import { Button, Empty, Spinner } from "../ui";
+import { Button, Empty, Select, Spinner } from "../ui";
 import { readTags } from "../tags";
 
 export default function SongsView() {
   const { songs, songId, setSongId, refresh, loaded } = useStudio();
   const [adding, setAdding] = useState(false);
   const showUpload = adding || (loaded && !songs.length);
+  const selectSong = (id: string) => { setSongId(id); setAdding(false); };
   return (
-    <div className="flex h-full min-h-0">
-      <aside className="flex w-72 shrink-0 flex-col border-r border-white/[0.07]">
+    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+      {songs.length > 0 && <div className="grid min-w-0 shrink-0 gap-2 border-b border-white/10 p-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:hidden">
+        <Select label="Song library" value={showUpload ? "" : songId ?? ""} onChange={(id) => { if (id) selectSong(id); }} className="w-full">
+          <option value="" disabled>Choose a song</option>
+          {songs.map((s) => <option key={s.songId} value={s.songId}>{s.title ?? "Untitled"}{s.artist ? ` · ${s.artist}` : ""}</option>)}
+        </Select>
+        {!showUpload && <Button variant="soft" onClick={() => setAdding(true)}><Upload size={16} /> Upload a song</Button>}
+      </div>}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.07] lg:flex xl:w-72">
         <div className="p-4"><Button className="w-full" onClick={() => setAdding(true)}><Upload size={16} /> Upload a song</Button></div>
         <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
           {songs.map((s) => (
-            <button key={s.songId} onClick={() => { setSongId(s.songId); setAdding(false); }}
+            <button key={s.songId} onClick={() => selectSong(s.songId)}
               className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition ${s.songId === songId && !showUpload ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-leaf/15 text-leaf"><Music2 size={18} /></span>
               <span className="min-w-0"><span className="block truncate text-sm font-semibold">{s.title ?? "Untitled"}</span>
@@ -26,9 +34,10 @@ export default function SongsView() {
           ))}
         </div>
       </aside>
-      <section className="min-w-0 flex-1 overflow-y-auto">
+      <section className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         {showUpload ? <UploadForm onDone={async (id) => { await refresh(); setSongId(id); setAdding(false); }} />
-          : songId ? <SongDetail key={songId} id={songId} /> : <Empty icon={<Music2 />} title="No song selected" text="Pick a song on the left." />}
+          : !loaded ? <div className="grid h-full place-items-center"><Spinner /></div>
+          : songId ? <SongDetail key={songId} id={songId} /> : <Empty icon={<Music2 />} title="No song selected" text="Choose a song from your library." />}
       </section>
     </div>
   );
@@ -62,17 +71,17 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
     catch (err) { setError((err as Error).message); setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="mx-auto max-w-xl space-y-4 p-8">
+    <form onSubmit={submit} className="mx-auto w-full max-w-xl min-w-0 space-y-4 p-4 sm:p-8">
       <h2 className="text-2xl font-bold">Upload a song</h2>
       <p className="text-sm text-paper/60">Earcut finds the tempo, the beat grid and the strongest 15-second hook, then times your lyrics to it. Use music you have the rights to.</p>
       <label onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void pick(f); }}
-        className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-10 text-center transition ${drag ? "border-leaf bg-leaf/10" : "border-white/15 hover:border-white/30"}`}>
+        className={`flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-7 text-center transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-leaf sm:p-10 ${drag ? "border-leaf bg-leaf/10" : "border-white/15 hover:border-white/30"}`}>
         <Upload className="text-leaf" />
-        <span className="font-semibold">{file ? file.name : "Drop an MP3, WAV or M4A here"}</span>
-        <span className="text-xs text-paper/50">{file ? `${(file.size / 1e6).toFixed(1)} MB` : "or click to choose a file"}</span>
-        <input type="file" accept="audio/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
+        <span className="max-w-full font-semibold wrap-anywhere">{file ? file.name : "Choose an audio file"}</span>
+        <span className="text-xs text-paper/65">{file ? `${(file.size / 1e6).toFixed(1)} MB` : "MP3, WAV or M4A"}</span>
+        <input type="file" aria-label="Choose an audio file" accept="audio/*,.mp3,.wav,.m4a" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
       </label>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist</span><input value={artist} onChange={(e) => setArtist(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
         {filled && <p className="col-span-full -mt-1 text-xs text-leaf/90">{filled.source === "tags" ? "Filled in from the file's tags. Edit if needed." : "Guessed from the file name. Check before uploading."}</p>}
@@ -107,14 +116,14 @@ function SongDetail({ id }: { id: string }) {
   const playHook = () => { const a = audio.current; if (!a) return; if (playing) { a.pause(); return; } a.currentTime = song.hook.start; a.play().catch(() => {}); };
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-6 p-4 sm:p-8">
       <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1"><h2 className="truncate text-3xl font-extrabold tracking-tight">{song.title ?? "Untitled"}</h2><p className="text-paper/60">{song.artist}</p></div>
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1"><h2 className="text-3xl font-extrabold tracking-tight wrap-anywhere">{song.title ?? "Untitled"}</h2><p className="text-paper/60 wrap-anywhere">{song.artist}</p></div>
         <Button variant="soft" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
         <Button onClick={() => navigate("/calendar")}><CalendarDays size={16} /> Plan release week</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[["Tempo", `${song.bpm.toFixed(1)} BPM`], ["Length", fmtTime(song.durationSec)], ["Hook", `${fmtTime(song.hook.start)}–${fmtTime(song.hook.end)}`], ["Bars", String(song.bars.length)]].map(([k, v]) => (
           <div key={k} className="rounded-2xl bg-ink p-4"><p className="text-xs text-paper/50">{k}</p><p className="mt-1 text-2xl font-bold">{v}</p></div>
         ))}

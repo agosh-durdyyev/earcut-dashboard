@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { CalendarDays, Check, Clapperboard, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
 import { api, MARKET_COLOR, TEMPLATE_LABEL, type Plan, type Post, type PostStatus, type Video } from "../api";
 import { Preview } from "../video/Preview";
+import { EditVideoText } from "../video/TextEditor";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 
@@ -219,7 +220,7 @@ function Editor({ item, release, planId, onClose, onSave }: { item: Item; releas
         <button onClick={onClose} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        {video ? <div className="mx-auto w-56"><Preview spec={video.spec} audioUrl={video.audioUrl} autoPlay /></div>
+        {video ? <div className="mx-auto w-56 space-y-2"><Preview spec={video.spec} audioUrl={video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
           : <Button variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
         {videoError && <p className="text-sm text-[#f0a3ad]">{videoError}</p>}
         <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Hook (first on-screen line)</span>
@@ -228,9 +229,9 @@ function Editor({ item, release, planId, onClose, onSave }: { item: Item; releas
           <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base focus-visible:outline-2 focus-visible:outline-leaf" /></label>
         <div className="grid grid-cols-2 gap-3">
           <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Day</span>
-            <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base">
+            <Select label="Day" value={String(day)} onChange={(value) => setDay(Number(value))} className="w-full">
               {DAYS.map((d) => <option key={d} value={d}>{dayLabel(d)}{release ? ` · ${realDate(release, d)}` : ""}</option>)}
-            </select></label>
+            </Select></label>
           <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Local time</span>
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base [color-scheme:dark]" /></label>
         </div>

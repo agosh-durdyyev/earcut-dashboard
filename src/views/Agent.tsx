@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ArrowUp, CalendarDays, Check, CircleAlert, MessageSquareText, Plus, Wrench } from "lucide-react";
 import { api, streamPost, TEMPLATE_LABEL } from "../api";
 import { useStudio } from "../store";
@@ -20,12 +20,13 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 export default function AgentView() {
-  const { songs, plans, songId, planId, setSongId, setPlanId, refresh } = useStudio();
+  const { songs, plans, songId, planId, setSongId, setPlanId, refresh, loaded, loadErrors } = useStudio();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState<string>("new");
   const [ui, setUi] = useState<Ui[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   const loadChats = useCallback(() => api<{ chats: ChatSummary[] }>("/agent/chats").then((r) => setChats(r.chats)).catch(() => {}), []);
@@ -68,30 +69,39 @@ export default function AgentView() {
   }
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="flex h-full min-h-0 flex-col md:flex-row">
       {/* Context column */}
-      <aside className="hidden w-64 shrink-0 flex-col gap-5 border-r border-white/[0.07] p-5 md:flex">
-        <div><p className="mb-2 text-xs font-medium text-paper/50">Song</p>
-          <Select label="Song" value={songId ?? ""} onChange={setSongId} className="w-full">
-            {!songs.length && <option value="">No songs yet</option>}
-            {songs.map((s) => <option key={s.songId} value={s.songId}>{s.title ?? "Untitled"}</option>)}
-          </Select></div>
-        <div><p className="mb-2 text-xs font-medium text-paper/50">Plan</p>
-          <Select label="Plan" value={planId ?? ""} onChange={setPlanId} className="w-full">
-            {!plans.length && <option value="">No plans yet</option>}
-            {plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
-          </Select></div>
-        <p className="text-xs leading-relaxed text-paper/45">The agent works on the selected song and plan. It can write hooks, plan markets and edit posts. It never posts anything for you.</p>
+      <aside aria-label="Agent context" className="grid shrink-0 grid-cols-2 gap-3 border-b border-white/[0.07] p-4 md:flex md:w-64 md:flex-col md:gap-5 md:border-r md:border-b-0 md:p-5">
+        <div><p className="mb-2 text-xs font-medium text-paper/70">Song</p>
+          {songs.length ? (
+            <Select label="Song" value={songId ?? ""} onChange={setSongId} className="w-full">
+              {songs.map((s) => <option key={s.songId} value={s.songId}>{s.title ?? "Untitled"}{s.artist ? ` · ${s.artist}` : ""}</option>)}
+            </Select>
+          ) : !loaded || loadErrors.songs ? <ContextStatus text={!loaded ? "Loading songs…" : "Song list unavailable"} />
+            : <ContextLink to="/songs">Upload a song</ContextLink>}
+        </div>
+        <div><p className="mb-2 text-xs font-medium text-paper/70">Plan</p>
+          {plans.length ? (
+            <Select label="Plan" value={planId ?? ""} onChange={setPlanId} className="w-full">
+              {plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
+            </Select>
+          ) : !loaded || loadErrors.plans ? <ContextStatus text={!loaded ? "Loading plans…" : "Plan list unavailable"} />
+            : songs.length ? <ContextLink to="/calendar">Create a plan</ContextLink> : <ContextStatus text="Upload a song first" />}
+        </div>
+        {(loadErrors.songs || loadErrors.plans) && <div className="col-span-2 space-y-2">
+          <p role="alert" className="text-sm text-[#f0a3ad]">Some lists couldn’t load.</p>
+          <Button variant="soft" disabled={retrying} onClick={async () => { setRetrying(true); try { await refresh(); } finally { setRetrying(false); } }}>{retrying ? "Retrying…" : "Try again"}</Button>
+        </div>}
       </aside>
 
       {/* Chat */}
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           <div className="mx-auto max-w-3xl space-y-4">
             {!ui.length && (
               <div className="pt-6">
                 <p className="text-lg">Hi, I'm the Earcut agent.</p>
-                <p className="mt-3 text-paper/70">I can find hooks for your song, plan the release week in every market you release in, and edit or approve posts. Pick a song and plan on the left, then tell me what you need.</p>
+                <p className="mt-3 text-paper/70">I can find hooks for your song, plan the release week in every market you release in, and edit or approve posts. Choose a song or plan, then tell me what you need.</p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="min-h-10 rounded-xl border border-white/10 px-3 text-left text-sm text-paper/80 hover:border-leaf hover:text-paper">{s}</button>)}
                 </div>
@@ -129,6 +139,14 @@ export default function AgentView() {
       </aside>
     </div>
   );
+}
+
+function ContextStatus({ text }: { text: string }) {
+  return <p className="flex min-h-11 items-center rounded-xl border border-white/10 px-3 text-sm text-paper/65">{text}</p>;
+}
+
+function ContextLink({ to, children }: { to: string; children: string }) {
+  return <Link to={to} className="flex min-h-11 items-center rounded-xl border border-leaf/35 bg-leaf/10 px-3 text-sm font-medium text-paper hover:bg-leaf/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf">{children}</Link>;
 }
 
 // Minimal, safe markdown: **bold** and line breaks only (React escapes everything else).

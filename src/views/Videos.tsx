@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, CalendarDays, Clapperboard, Download, Film, Package, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarDays, Clapperboard, Download, Film, Mic, Package, RefreshCw, Sparkles } from "lucide-react";
 import { api, TEMPLATE_LABEL, type Plan, type Video } from "../api";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 import { Preview } from "../video/Preview";
+import { EditVideoText } from "../video/TextEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
 export default function VideosView() {
   const { plans, planId, setPlanId, loaded } = useStudio();
   const [videos, setVideos] = useState<Video[] | null>(null);
+  const [voiceoverEnabled, setVoiceoverEnabled] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -19,8 +21,17 @@ export default function VideosView() {
   current.current = planId;
 
   const reload = useCallback(async (id: string) => {
-    const v = await api<{ videos: Video[] }>(`/videos?planId=${id}`);
-    if (current.current === id) setVideos(v.videos);
+    const v = await api<{ videos: Video[]; voiceoverEnabled?: boolean }>(`/videos?planId=${id}`);
+    if (current.current === id) {
+      setVideos((items) => {
+        const previous = new Map(items?.map((item) => [item.videoId, item]));
+        return v.videos.map((video) => {
+          const item = previous.get(video.videoId);
+          return item && item.version > video.version ? item : video;
+        });
+      });
+      setVoiceoverEnabled(!!v.voiceoverEnabled);
+    }
     return v.videos;
   }, []);
 
@@ -63,6 +74,11 @@ export default function VideosView() {
     catch (e) { setError((e as Error).message); }
   }
 
+  function updateVideo(video: Video) {
+    if (current.current !== video.planId) return;
+    setVideos((items) => items?.map((item) => item.videoId === video.videoId && item.version <= video.version ? video : item) ?? null);
+  }
+
   async function downloadPack() {
     if (!plan) return;
     try { const { url } = await api<{ url: string }>(`/plans/${plan.planId}/pack-link`); window.location.href = url; }
@@ -103,10 +119,12 @@ export default function VideosView() {
                 const post = plan?.markets.find((m) => m.market === v.market)?.posts[v.index];
                 return (
                   <figure key={v.videoId} className="space-y-2">
-                    <Preview spec={v.spec} audioUrl={v.audioUrl} />
+                    <Preview spec={v.spec} audioUrl={v.audioUrl} voiceoverUrl={v.voiceoverUrl} />
                     <figcaption className="flex items-center gap-2 text-xs text-paper/60">
                       <MarketBadge code={v.market} small /><span>{post ? `${post.day === 0 ? "Release day" : `D${post.day > 0 ? "+" : ""}${post.day}`} · ${post.time}` : ""}</span><span className="ml-auto truncate">{TEMPLATE_LABEL[v.template] ?? v.template}</span>
                     </figcaption>
+                    <EditVideoText video={v} onSaved={updateVideo} />
+                    {voiceoverEnabled && (v.template === "green_screen" || post?.angle === "story") && <VoiceoverControl video={v} onGenerated={updateVideo} />}
                     <RenderBar v={v} onRender={() => renderOne(v)} />
                   </figure>
                 );
@@ -118,9 +136,37 @@ export default function VideosView() {
   );
 }
 
+function VoiceoverControl({ video, onGenerated }: { video: Video; onGenerated(video: Video): void }) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+
+  async function generate() {
+    setWorking(true);
+    setError("");
+    try { onGenerated(await api<Video>(`/videos/${video.videoId}/voiceover`, { method: "POST" })); }
+    catch (err) { setError((err as Error).message); }
+    finally { setWorking(false); }
+  }
+
+  if (video.spec.voiceover) return <p role="status" className="flex items-center gap-2 text-xs text-paper/75"><Mic size={14} aria-hidden="true" /> AI voice ready</p>;
+  return (
+    <div className="space-y-1">
+      <Button variant="soft" onClick={generate} disabled={working} aria-busy={working} className="min-h-11 w-full">
+        {working ? <Spinner /> : <Mic size={16} aria-hidden="true" />} {working ? "Generating voiceover…" : "Add AI voiceover"}
+      </Button>
+      {error && <p role="alert" className="text-xs text-[#f0a3ad]">{error}</p>}
+    </div>
+  );
+}
+
 function RenderBar({ v, onRender }: { v: Video; onRender(): void }) {
   if (v.downloadUrl)
-    return <a href={v.downloadUrl} className="flex h-9 items-center justify-center gap-2 rounded-xl bg-leaf text-sm font-semibold text-ink hover:brightness-110"><Download size={15} /> Download MP4</a>;
+    return (
+      <div className="flex flex-wrap gap-2">
+        <a href={v.downloadUrl} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-leaf px-3 text-sm font-semibold whitespace-nowrap text-ink hover:brightness-110"><Download size={15} /> Download MP4</a>
+        <Button variant="soft" onClick={onRender} aria-label="Render MP4 again" title="Render MP4 again" className="size-11 px-0"><RefreshCw size={15} aria-hidden="true" /></Button>
+      </div>
+    );
   if (busyStatus(v)) {
     const p = v.progress ?? 0;
     return (

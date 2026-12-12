@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { MARKET_COLOR } from "./api";
 
 export function MarketBadge({ code, small }: { code: string; small?: boolean }) {
@@ -26,8 +27,13 @@ export function Empty({ icon, title, text, action }: { icon: ReactNode; title: s
 
 export function Select({ value, onChange, children, className = "", label }: { value: string; onChange(v: string): void; children: ReactNode; className?: string; label: string }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      className={`min-h-10 rounded-xl border border-white/10 bg-ink px-3 text-sm text-paper focus-visible:outline-2 focus-visible:outline-leaf ${className}`}>{children}</select>
+    <span className={`relative inline-block min-w-0 max-w-full ${className}`}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
+        className="min-h-11 w-full min-w-0 cursor-pointer appearance-none truncate rounded-xl border border-white/15 bg-ink py-2 ps-3 pe-10 text-base text-paper outline-none [color-scheme:dark] hover:border-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf sm:text-sm">
+        {children}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-paper/65 forced-colors:text-[CanvasText]" />
+    </span>
   );
 }
 

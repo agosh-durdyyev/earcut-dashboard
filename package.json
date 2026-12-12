@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build && npm run bundle:video",
     "lint": "oxlint",
     "preview": "vite preview",
-    "bundle:video": "remotion bundle src/video/index.ts --out-dir dist/remotion --public-path /remotion/ --public-dir src/video/public --log=warn"
+    "bundle:video": "remotion bundle src/video/index.ts --out-dir dist/remotion --public-path /remotion/ --public-dir public --log=warn"
   },
   "dependencies": {
     "@remotion/google-fonts": "^4.0.549",
