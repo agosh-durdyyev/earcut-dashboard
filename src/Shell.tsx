@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, Music2 } from "lucide-react";
+import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, Music2, UserRound } from "lucide-react";
 import { switchRole, type User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { Onboarding } from "./Onboarding";
@@ -30,6 +30,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
   const isBrand = user.role === "brand";
   const nav = isBrand ? BRAND_NAV : NAV;
   const [switching, setSwitching] = useState(false);
+  const [editing, setEditing] = useState(false);
   async function toggleRole() {
     setSwitching(true);
     const role = isBrand ? "artist" : "brand";
@@ -39,7 +40,8 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
   const title = TITLES["/" + pathname.split("/")[1]] ?? "Studio";
   return (
     <StudioProvider>
-      {!isBrand && <Onboarding />}
+      <Onboarding key={user.role} role={isBrand ? "brand" : "artist"} />
+      {editing && <Onboarding role={isBrand ? "brand" : "artist"} mode="edit" onClose={() => setEditing(false)} />}
       <div className="flex h-dvh gap-2 bg-ink p-2 text-paper">
         <nav aria-label="Studio" className="flex w-14 shrink-0 flex-col items-center overflow-y-auto rounded-2xl bg-panel py-3 sm:w-[76px] sm:py-4">
           <a href="https://earcut.com" className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-ink" aria-label="Earcut home">
@@ -58,6 +60,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
               className="w-12 rounded-xl bg-white/[0.05] px-1 py-2 text-[10px] font-semibold leading-tight text-paper/70 hover:bg-white/10 hover:text-paper disabled:opacity-50 sm:w-16">{isBrand ? "Brand" : "Artist"}<br /><span className="font-normal text-paper/45">switch</span></button>
             {user.picture ? <img src={user.picture} alt="" title={user.email} referrerPolicy="no-referrer" className="h-9 w-9 rounded-full" />
               : <span className="grid h-9 w-9 place-items-center rounded-full bg-leaf font-bold text-ink">{(user.name ?? user.email)[0]}</span>}
+            <button onClick={() => setEditing(true)} title={isBrand ? "Company profile" : "Artist profile"} aria-label={isBrand ? "Company profile" : "Artist profile"} className="grid h-10 w-10 place-items-center rounded-xl text-paper/60 hover:bg-white/[0.06] hover:text-paper"><UserRound size={18} /></button>
             <button onClick={onSignOut} title="Sign out" aria-label="Sign out" className="grid h-10 w-10 place-items-center rounded-xl text-paper/60 hover:bg-white/[0.06] hover:text-paper"><LogOut size={18} /></button>
           </div>
         </nav>

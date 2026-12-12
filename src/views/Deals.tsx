@@ -7,6 +7,7 @@ import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
 import { DealForm, dealReady, emptyDeal } from "./Deal";
 import { PreparePlan } from "./PreparePlan";
+import { useProfile, type ArtistProfile } from "../profile";
 
 type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string };
 type Application = { applicationId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
@@ -41,6 +42,8 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
   const bids = (offers?.filter((o) => !o.mine && o.bid && o.status === "open") ?? []).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
   const open = offers?.filter((o) => !o.mine && !o.bid && o.status === "open") ?? [];
   const won = offers?.filter((o) => o.acceptedByMe) ?? [];
+  const { profiles } = useProfile();
+  const group = profiles?.artist?.kind === "group" && profiles.artist.members.length ? profiles.artist : undefined;
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-8">
@@ -64,7 +67,7 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
           </div>
           {won.length > 0 && <section>
             <h2 className="text-xl font-bold">Your paid partnerships</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">{won.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">{won.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} group={group} />)}</div>
           </section>}
           {campaignsOnly && !won.length && <Empty icon={<BadgeDollarSign />} title="No campaigns yet" text="Accept a direct bid or apply for an open offer to get started." action={<Button onClick={() => setParams({})}>Browse offers</Button>} />}
           {!campaignsOnly && bids.length > 0 && <section>
@@ -98,11 +101,23 @@ function Terms({ o }: { o: Offer }) {
   );
 }
 
-function CampaignStatus({ o }: { o: Offer }) {
+function CampaignStatus({ o, group }: { o: Offer; group?: ArtistProfile }) {
   return <div className="space-y-1 text-xs text-paper/65">
     <p className="font-semibold text-leaf">Paid partnership</p>
     {o.campaign && <p>Campaign dates {o.campaign.start} – {o.campaign.end}</p>}
     <p>{o.artistPaidAt ? `Artist payment recorded on ${new Date(o.artistPaidAt).toLocaleDateString()}` : "Artist payment pending"}</p>
+    {group && <SplitList o={o} group={group} />}
+  </div>;
+}
+
+// The band's agreed split of the artist fee (a record for the members; one payee receives the brand's payment).
+function SplitList({ o, group }: { o: Offer; group: ArtistProfile }) {
+  return <div className="mt-2 rounded-xl bg-white/[0.04] p-2.5">
+    <p className="mb-1 font-semibold text-paper/80">Paid to {group.payee || group.name}, then shared</p>
+    <ul className="space-y-0.5">{group.members.map((m) => (
+      <li key={m.name} className="flex justify-between gap-2"><span>{m.name}{m.role ? ` · ${m.role}` : ""} · {m.share}%</span>
+        {o.amount !== null && <span className="tabular-nums">{o.currency} {(Math.round(o.amount * m.share) / 100).toLocaleString("en")}</span>}</li>
+    ))}</ul>
   </div>;
 }
 
@@ -121,7 +136,7 @@ function OfferHead({ o }: { o: Offer }) {
   );
 }
 
-function ArtistOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
+function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): void; group?: ArtistProfile }) {
   const { plans, songs, setPlanId, refresh } = useStudio();
   const go = useNavigate();
   const available = plans.filter((p) => p.songId && !p.offerAccepted);
@@ -149,7 +164,7 @@ function ArtistOffer({ offer: o, onChange }: { offer: Offer; onChange(): void })
       <div className="mt-3 border-t border-white/[0.06] pt-3">
         {o.acceptedByMe ? (
           <div className="space-y-3">
-            <CampaignStatus o={o} />
+            <CampaignStatus o={o} group={group} />
             <div className="flex flex-wrap items-center gap-2">
               {o.planId && <>
                 <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/videos"); }}>Campaign videos</Button>
