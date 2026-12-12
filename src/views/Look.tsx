@@ -124,7 +124,7 @@ export function LookPanel({ plan, footage, onRestyled }: { plan: Plan; footage: 
       </div>
       {d?.background === "footage" && !!d.shots.length && (
         <details className="mt-3 text-sm">
-          <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-paper/50"><Clapperboard size={13} /> Shot list</summary>
+          <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-paper/50"><Clapperboard size={13} /> Shot list <span className="font-normal text-paper/35">· footage from <a href="https://pixabay.com/" target="_blank" rel="noreferrer" className="underline hover:text-paper/70">Pixabay</a></span></summary>
           <ol className="mt-2 grid gap-1.5 sm:grid-cols-2">
             {d.shots.map((s, i) => <li key={i} className="rounded-lg bg-white/[0.03] px-3 py-2"><span className="text-paper/85">{s.concept}</span> <span className="text-[11px] text-paper/40">“{s.query}”</span></li>)}
           </ol>
