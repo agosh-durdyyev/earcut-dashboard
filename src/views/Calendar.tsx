@@ -1,3 +1,4 @@
+import { cleanTitle } from "../video/EarcutVideo";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarDays, Check, Clapperboard, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
@@ -13,7 +14,7 @@ const STATUSES: PostStatus[] = ["draft", "approved", "scheduled", "posted"];
 const STATUS_STYLE: Record<PostStatus, string> = { draft: "bg-white/30", approved: "bg-leaf", scheduled: "bg-[#5B9BD5]", posted: "bg-paper" };
 type Item = Post & { market: string; index: number };
 
-const dayLabel = (d: number) => (d === 0 ? "Release day" : d < 0 ? `D${d}`.replace("-", "−") : `D+${d}`);
+const dayLabel = (d: number) => (d === 0 ? "Release day" : d === -1 ? "Day before" : d === 1 ? "Day after" : d < 0 ? `${-d} days before` : `${d} days after`);
 function realDate(release: string | undefined, d: number) {
   if (!release) return "";
   const [y, m, day] = release.split("-").map(Number);
@@ -55,7 +56,7 @@ export default function CalendarView() {
   if (!plans.length)
     return (
       <>
-        <Empty icon={<CalendarDays />} title="Nothing scheduled yet" text={songs.length ? "Pick a song and the markets you release in. Earcut writes native hooks and lays them out from D−3 to D+6." : "Upload a song first; Earcut finds its beat and hook, then plans the week."}
+        <Empty icon={<CalendarDays />} title="Nothing scheduled yet" text={songs.length ? "Make videos for a song and they show up here, ready to schedule." : "Add a song first."}
           action={songs.length ? <Button onClick={() => setCreating(true)}><Plus size={16} /> Make videos</Button> : <Button onClick={() => navigate("/songs")}>Upload a song</Button>} />
         {creating && <MakeVideos onClose={() => setCreating(false)} />}
       </>
@@ -77,7 +78,7 @@ export default function CalendarView() {
         {plan && (
           <>
             <label className="block">
-              <span className="mb-2 block text-xs font-medium text-paper/50">Release date</span>
+              <span className="mb-2 block text-xs font-medium text-paper/50">When does it come out?</span>
               <input type="date" value={plan.releaseDate ?? ""} onChange={(e) => setRelease(e.target.value)}
                 className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base text-paper [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-leaf" />
             </label>
@@ -104,8 +105,8 @@ export default function CalendarView() {
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.07] px-5 py-3">
           <div className="min-w-0">
-            <p className="truncate font-semibold">{plan ? `${plan.song.title} — ${plan.song.artist}` : "Loading…"}</p>
-            <p className="text-xs text-paper/50">{plan?.releaseDate ? `Releases ${realDate(plan.releaseDate, 0)}` : "Set a release date to see real dates"}</p>
+            <p className="truncate font-semibold">{plan ? `${cleanTitle(plan.song.title, plan.song.artist).title} · ${plan.song.artist}` : "Loading…"}</p>
+            <p className="text-xs text-paper/50">{plan?.releaseDate ? `Releases ${realDate(plan.releaseDate, 0)}` : "Pick the release date on the left to see real dates"}</p>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <div className="flex rounded-xl bg-ink p-1 text-sm">
@@ -160,13 +161,13 @@ function Week({ items, release, onOpen, onMove }: { items: Item[]; release?: str
             className={`flex min-h-[60vh] flex-col gap-2 rounded-2xl p-2 transition ${d === 0 ? "bg-leaf/[0.08] ring-1 ring-leaf/30" : "bg-white/[0.025]"} ${over === d ? "ring-2 ring-leaf" : ""}`}>
             <div className="px-1 pb-1 pt-0.5">
               <p className={`text-sm font-bold ${d === 0 ? "text-leaf" : ""}`}>{dayLabel(d)}</p>
-              <p className="text-[11px] text-paper/45">{realDate(release, d) || (d < 0 ? "Tease" : d === 0 ? "Drop" : "Momentum")}</p>
+              <p className="text-[11px] text-paper/45">{realDate(release, d) || (d < 0 ? "Build up" : d === 0 ? "Out now" : "Keep it going")}</p>
             </div>
             {items.filter((it) => it.day === d).map((it) => <PostCard key={`${it.market}-${it.index}`} it={it} onOpen={onOpen} draggable />)}
           </div>
         ))}
       </div>
-      <p className="px-5 pb-4 text-xs text-paper/40">Drag a post to another day. Times are local to each market.</p>
+      <p className="px-5 pb-4 text-xs text-paper/40">Drag a post to move it. Click it to watch the video.</p>
     </div>
   );
 }

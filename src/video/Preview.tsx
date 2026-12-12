@@ -1,12 +1,17 @@
 import { Player, type PlayerRef } from "@remotion/player";
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 import { EarcutVideo, durationFrames } from "./EarcutVideo";
 import type { VideoSpec } from "./spec";
 
-export function Preview({ spec, audioUrl, voiceoverUrl, autoPlay, controls = true, playerRef }: { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string; autoPlay?: boolean; controls?: boolean; playerRef?: Ref<PlayerRef> }) {
+// lazyAudio: in grids, the song only loads once you touch that player (ten players loading the same MP3 at once
+// left playback silent until the downloads finished).
+export function Preview({ spec, audioUrl, voiceoverUrl, autoPlay, controls = true, playerRef, lazyAudio }: { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string; autoPlay?: boolean; controls?: boolean; playerRef?: Ref<PlayerRef>; lazyAudio?: boolean }) {
+  const [armed, setArmed] = useState(!lazyAudio);
   return (
-    <Player ref={playerRef} component={EarcutVideo} inputProps={{ spec, audioUrl, voiceoverUrl }} durationInFrames={durationFrames(spec)} fps={spec.format.fps}
-      compositionWidth={spec.format.width} compositionHeight={spec.format.height} controls={controls} autoPlay={autoPlay} loop clickToPlay
-      style={{ width: "100%", aspectRatio: "9 / 16", borderRadius: 18, overflow: "hidden", background: "#111" }} acknowledgeRemotionLicense />
+    <div onPointerDownCapture={() => setArmed(true)} onKeyDownCapture={() => setArmed(true)} onFocusCapture={() => setArmed(true)}>
+      <Player ref={playerRef} component={EarcutVideo} inputProps={{ spec, audioUrl: armed ? audioUrl : undefined, voiceoverUrl: armed ? voiceoverUrl : undefined }} durationInFrames={durationFrames(spec)} fps={spec.format.fps}
+        compositionWidth={spec.format.width} compositionHeight={spec.format.height} controls={controls} autoPlay={autoPlay} loop clickToPlay numberOfSharedAudioTags={lazyAudio ? 0 : 5}
+        style={{ width: "100%", aspectRatio: "9 / 16", borderRadius: 18, overflow: "hidden", background: "#111" }} acknowledgeRemotionLicense />
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { api, type BrandKit } from "../api";
 import { Button, Select, Spinner } from "../ui";
 
 type Draft = Omit<BrandKit, "id">;
-const EMPTY: Draft = { artist: "", sourceUrl: "", palette: ["#222222", "#405838", "#74A54D"], typography: "", notes: "", tone: "" };
+const EMPTY: Draft = { artist: "", sourceUrl: "", palette: ["#222222", "#405838", "#74A54D"], typography: "", notes: "", tone: "", facts: "" };
 const PALETTE_LABELS = ["Base", "Secondary", "Accent"] as const;
 const FIELD = "w-full rounded-xl border border-white/15 bg-ink px-3 py-2.5 text-base text-paper outline-none focus-visible:outline-2 focus-visible:outline-leaf";
 
@@ -89,7 +89,7 @@ export default function BrandView() {
             <Button type="button" variant="soft" disabled={!hasSource || !!busy} onClick={analyze}>
               {busy === "reading" ? <Spinner /> : <Sparkles size={16} />} {busy === "reading" ? "Reading website…" : "Read website"}
             </Button>
-            <p className="text-sm text-paper/65">Earcut uses the site’s public copy to suggest a palette, typography direction and caption voice. Review the suggestions before saving.</p>
+            <p className="text-sm text-paper/65">We read the home, concerts, news and about pages. Check before saving.</p>
           </div>
           <div className="min-w-0 space-y-4 rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5">
             <h2 className="text-lg font-semibold">Visual identity</h2>
@@ -111,6 +111,10 @@ export default function BrandView() {
           <label className="block min-w-0 space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5 lg:col-span-2">
             <span className="text-sm text-paper/75">How your posts sound</span><span className="block text-xs text-paper/45">e.g. warm, Romanian, talks to fans as “tu”, few emojis</span>
             <textarea className={FIELD} rows={3} value={draft.tone} required maxLength={400} onChange={(e) => update("tone", e.target.value)} />
+          </label>
+          <label className="block min-w-0 space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5 lg:col-span-2">
+            <span className="text-sm text-paper/75">What's happening</span><span className="block text-xs text-paper/45">Concerts, new releases, visuals. Used for opening lines and shots.</span>
+            <textarea className={FIELD} rows={5} value={draft.facts ?? ""} maxLength={1500} onChange={(e) => update("facts", e.target.value)} placeholder={"- Live at Sala Palatului, Bucharest, 14 Feb\n- New album out in March"} />
           </label>
         </fieldset>
         {error && <p role="alert" className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}

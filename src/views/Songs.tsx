@@ -101,9 +101,9 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) { setLink(""); void pick(f); } }}
       className={`space-y-3 rounded-2xl border bg-white/[0.03] p-3 shadow-xl transition ${drag ? "border-leaf bg-leaf/10" : "border-white/10"}`}>
       <div className="flex items-center gap-2">
-        <label title="Upload an audio file" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-white/[0.07] text-paper/80 transition hover:bg-white/15 focus-within:outline-2 focus-within:outline-leaf">
+        <label title="Upload a song or music video" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-white/[0.07] text-paper/80 transition hover:bg-white/15 focus-within:outline-2 focus-within:outline-leaf">
           <Plus size={20} />
-          <input type="file" aria-label="Upload an audio file" accept="audio/*,.mp3,.wav,.m4a" className="sr-only" onChange={(e) => { setLink(""); void pick(e.target.files?.[0] ?? null); }} />
+          <input type="file" aria-label="Upload an audio file" accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.mov" className="sr-only" onChange={(e) => { setLink(""); void pick(e.target.files?.[0] ?? null); }} />
         </label>
         {file
           ? <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-ink px-3 text-sm"><Music2 size={15} className="shrink-0 text-leaf" /><span className="truncate">{file.name}</span>
@@ -118,7 +118,7 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
           ? <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-paper/60">Spotify gives title and artist only, then add the file</span>
           : <label className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-full px-3 transition ${rights || file ? "bg-leaf/15 text-leaf" : "bg-white/[0.06] text-paper/70 hover:bg-white/10"}`}>
               <input type="checkbox" checked={rights || !!file} disabled={!!file} onChange={(e) => setRights(e.target.checked)} className="accent-leaf" /> I own the rights</label>}
-        <span className="text-paper/40">MP3, WAV, M4A or a link</span>
+        <span className="text-paper/40">MP3, a music video (MP4) or a link. A music video gives the best results.</span>
       </div>
       {(linkError || error) && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{linkError || error}</p>}
       {(file || filled) && <>

@@ -53,7 +53,7 @@ export type Brief = { vibe: string; font: string; lyricStyle: string; grade: str
 export type Direction = { id: string; vibe: string; font: string; lyricStyle: string; grade: string; pace: string; transition: string; textCase: string; caption?: string; vignette: number; background: "footage" | "clips" | "gradient"; shots: { concept: string; query: string }[]; rationale: string };
 export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[]; brief?: Brief; direction?: Direction };
 export type PlanSummary = { planId: string; songId?: string; song: { artist: string; title: string }; markets: string[]; releaseDate?: string; createdAt: string };
-export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string };
+export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string; facts?: string };
 
 export const TEMPLATE_LABEL: Record<string, string> = { pov_text: "POV text", reply_to_fan: "Reply to fan", green_screen: "Green screen", lyric_react: "Lyric react" };
 export const MARKET_COLOR: Record<string, string> = {
