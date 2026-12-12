@@ -9,7 +9,7 @@ import Soon from "./views/Soon";
 import VideosView from "./views/Videos";
 
 const NAV = [
-  { to: "/calendar", label: "Release week", icon: CalendarDays },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/agent", label: "Agent", icon: MessageSquareText },
   { to: "/songs", label: "Songs", icon: Music2 },
   { to: "/videos", label: "Videos", icon: Clapperboard },
@@ -30,7 +30,7 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
           <div className="flex flex-col gap-1.5">
             {NAV.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} className={({ isActive }) => `flex w-[64px] flex-col items-center gap-1 rounded-xl py-2 text-[10.5px] font-medium transition ${isActive ? "bg-paper text-ink" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
-                <Icon size={19} strokeWidth={1.8} /><span className="leading-tight">{label}</span>
+                <Icon size={19} strokeWidth={1.8} /><span className="w-full px-1 text-center leading-tight">{label}</span>
               </NavLink>
             ))}
           </div>
