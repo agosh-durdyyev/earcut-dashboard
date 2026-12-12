@@ -9,10 +9,11 @@ import { DealForm, dealReady, emptyDeal } from "./Deal";
 import { PreparePlan } from "./PreparePlan";
 import { useProfile, type ArtistProfile } from "../profile";
 
-type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string };
+type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string; contactName?: string; contactRole?: string };
+type Contact = { name: string; role: string | null; picture: string | null };
 type Application = { applicationId: string; artistId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
 type Offer = {
-  offerId: string; deal: Deal; details: Details; budget: string | null; amount: number | null; currency: string; status: string; brandName: string;
+  offerId: string; deal: Deal; details: Details; budget: string | null; amount: number | null; currency: string; status: string; brandName: string; brandContact?: Contact;
   mine: boolean; bid: boolean; targetName: string | null; targetUser: string | null; acceptedBy: string | null; acceptedName: string | null; acceptedByMe: boolean; planId: string | null; invoice: boolean;
   myApplication: { status: string; note: string | null } | null; applications: Application[];
   campaign: CampaignWindow | null; artistPaidAt: string | null;
@@ -73,9 +74,11 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
               : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No offers yet" text="Post your first offer above." /></div>}
           </section>
         </> : <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Artist offers">
-            <Button variant={campaignsOnly ? "ghost" : "soft"} onClick={() => setParams({})}>Browse offers</Button>
-            <Button variant={campaignsOnly ? "soft" : "ghost"} onClick={() => setParams({ view: "campaigns" })}>Your campaigns</Button>
+          <div className="inline-flex gap-1 rounded-xl bg-white/[0.04] p-1" role="group" aria-label="Artist offers">
+            {([["Browse offers", false], ["Your campaigns", true]] as const).map(([label, c]) => (
+              <button key={label} type="button" aria-pressed={campaignsOnly === c} onClick={() => setParams(c ? { view: "campaigns" } : {})}
+                className="min-h-9 rounded-lg px-4 text-sm font-semibold text-paper/60 transition hover:text-paper focus-visible:outline-2 focus-visible:outline-leaf aria-pressed:bg-sel aria-pressed:text-on-sel">{label}</button>
+            ))}
           </div>
           {won.length > 0 && <section>
             <h2 className="text-xl font-bold">Your paid partnerships</h2>
@@ -105,16 +108,23 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
   );
 }
 
+// Multi-line terms (one rule per line) read as a list; a single line stays plain text.
+function Lines({ text }: { text: string }) {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return <>{text}</>;
+  return <ul className="list-disc space-y-0.5 ps-4 marker:text-paper/30">{lines.map((l) => <li key={l}>{l}</li>)}</ul>;
+}
+
 function Terms({ o }: { o: Offer }) {
   const d = o.details ?? {};
   return (
     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
       <dt className="text-paper/45">Budget</dt><dd className="font-semibold">{money(o)}</dd>
       <dt className="text-paper/45">Deliverables</dt><dd>{d.deliverables ?? "–"} videos{d.deadline ? ` by ${d.deadline}` : ""}</dd>
-      {d.usage && <><dt className="text-paper/45">Usage</dt><dd>{d.usage}</dd></>}
-      {d.dos && <><dt className="text-paper/45">Do</dt><dd>{d.dos}</dd></>}
-      {d.donts && <><dt className="text-paper/45">Don't</dt><dd>{d.donts}</dd></>}
-      {d.notes && <><dt className="text-paper/45">Notes</dt><dd>{d.notes}</dd></>}
+      {d.usage && <><dt className="text-paper/45">Usage</dt><dd><Lines text={d.usage} /></dd></>}
+      {d.dos && <><dt className="text-paper/45">Do</dt><dd><Lines text={d.dos} /></dd></>}
+      {d.donts && <><dt className="text-paper/45">Don't</dt><dd><Lines text={d.donts} /></dd></>}
+      {d.notes && <><dt className="text-paper/45">Notes</dt><dd><Lines text={d.notes} /></dd></>}
     </dl>
   );
 }
@@ -142,10 +152,10 @@ function TermsDisclosure({ o }: { o: Offer }) {
         <ChevronDown size={14} className="transition group-open:rotate-180" aria-hidden /> Terms
       </summary>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-        {d.usage && <><dt className="text-paper/45">Usage</dt><dd>{d.usage}</dd></>}
-        {d.dos && <><dt className="text-paper/45">Do</dt><dd>{d.dos}</dd></>}
-        {d.donts && <><dt className="text-paper/45">Don't</dt><dd>{d.donts}</dd></>}
-        {d.notes && <><dt className="text-paper/45">Notes</dt><dd>{d.notes}</dd></>}
+        {d.usage && <><dt className="text-paper/45">Usage</dt><dd><Lines text={d.usage} /></dd></>}
+        {d.dos && <><dt className="text-paper/45">Do</dt><dd><Lines text={d.dos} /></dd></>}
+        {d.donts && <><dt className="text-paper/45">Don't</dt><dd><Lines text={d.donts} /></dd></>}
+        {d.notes && <><dt className="text-paper/45">Notes</dt><dd><Lines text={d.notes} /></dd></>}
       </dl>
     </details>
   );
@@ -171,14 +181,31 @@ function SplitList({ o, group }: { o: Offer; group: ArtistProfile }) {
   </div>;
 }
 
+// The brand-side person an artist talks to: their photo, or initials on a colour picked from the name.
+function Avatar({ c, size = 20 }: { c: Contact; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const initials = c.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  const hue = [...c.name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+  return c.picture && !broken
+    ? <img src={c.picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="shrink-0 rounded-full object-cover ring-1 ring-white/10" style={{ width: size, height: size }} />
+    : <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-bold text-[#1e1f1c]" style={{ width: size, height: size, fontSize: size * 0.42, background: `hsl(${hue} 55% 72%)` }}>{initials}</span>;
+}
+
 function OfferHead({ o, compact }: { o: Offer; compact?: boolean }) {
+  // Artist cards lead with a large product photo; without one (or in the brand's list), a small tile beside the text.
+  const hero = compact && !!o.deal.image;
   return (
-    <div className="flex gap-4">
-      <div className={`grid ${compact ? "size-14" : "size-20"} shrink-0 place-items-center overflow-hidden rounded-xl bg-white text-ink`}>
+    <div className={hero ? "flex flex-col gap-3" : "flex gap-4"}>
+      {hero && <div className="-mx-4 -mt-4 aspect-[4/3] overflow-hidden rounded-t-2xl bg-[#f2f2f0]"><img src={o.deal.image} alt={o.deal.product} loading="lazy" className="h-full w-full object-cover" /></div>}
+      <div className={`${hero ? "hidden" : "grid"} ${compact ? "size-14" : "size-28"} shrink-0 place-items-center overflow-hidden rounded-xl bg-[#fff] text-[#1e1f1c] ring-1 ring-black/[0.06]`}>
         {o.deal.image ? <img src={o.deal.image} alt="" className="h-full w-full object-contain" /> : <span className={`px-1 text-center font-bold leading-tight break-words ${compact ? "text-[9px]" : "text-xs"}`}>{o.deal.brand}</span>}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-paper/50">{o.deal.brand}{o.bid ? " · bid" : ""}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-paper/50">{o.deal.brand}{o.bid ? " · bid" : ""}</p>
+          {!o.mine && o.brandContact && <span className="flex min-w-0 items-center gap-1.5 text-xs text-paper/70" title={`You'll talk to ${o.brandContact.name}${o.brandContact.role ? `, ${o.brandContact.role}` : ""} at ${o.deal.brand}`}>
+            <span aria-hidden className="text-paper/25">·</span><Avatar c={o.brandContact} /><span className="truncate">{o.brandContact.name}</span></span>}
+        </div>
         <p className="font-bold leading-tight">{o.deal.product}</p>
         {o.deal.brief && <p className={`mt-1 text-sm text-paper/65 ${compact ? "line-clamp-2" : ""}`} title={compact ? o.deal.brief : undefined}>{o.deal.brief}</p>}
       </div>
@@ -208,7 +235,8 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
     setBusy(false);
   }
   const app = o.myApplication;
-  const ask = <MessageButton offerId={o.offerId} artistId="me" label={o.acceptedByMe || app ? "Message the brand" : "Ask the brand a question"} iconOnly={!o.acceptedByMe} />;
+  const who = o.brandContact?.name ?? "the brand";
+  const ask = <MessageButton offerId={o.offerId} artistId="me" label={o.acceptedByMe ? `Message ${who.split(" ")[0]}` : app ? `Message ${who}` : `Ask ${who} a question`} iconOnly={!o.acceptedByMe} />;
   return (
     <article className={`flex h-full flex-col rounded-2xl bg-ink p-4 ring-1 ${o.bid && !o.acceptedByMe ? "ring-leaf/35" : "ring-white/[0.06]"}`}>
       <OfferHead o={o} compact />
@@ -322,7 +350,7 @@ function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) 
 
 function PostOffer({ onPosted }: { onPosted(): void }) {
   const [deal, setDeal] = useState<Deal>(emptyDeal());
-  const [d, setD] = useState({ deliverables: 3, deadline: "", dos: "", donts: "", usage: "Organic posts on the artist's TikTok, Instagram and YouTube for 30 days", notes: "" });
+  const [d, setD] = useState({ deliverables: 3, deadline: "", dos: "", donts: "", usage: "Organic posts on the artist's TikTok, Instagram and YouTube for 30 days", notes: "", contactName: "", contactRole: "" });
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("EUR");
   const [target, setTarget] = useState("");
@@ -349,9 +377,11 @@ function PostOffer({ onPosted }: { onPosted(): void }) {
         <label className="text-xs text-paper/55">Currency<select value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${FIELD} mt-1`}>{["EUR", "RON", "USD"].map((c) => <option key={c}>{c}</option>)}</select></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs text-paper/55">Do<textarea rows={2} value={d.dos} onChange={(e) => set({ dos: e.target.value })} maxLength={600} placeholder="Show the can in the first 3 seconds; outdoor, daylight" className={`${FIELD} mt-1 py-2`} /></label>
-        <label className="text-xs text-paper/55">Don't<textarea rows={2} value={d.donts} onChange={(e) => set({ donts: e.target.value })} maxLength={600} placeholder="No alcohol, no competitor brands, no driving" className={`${FIELD} mt-1 py-2`} /></label>
+        <label className="text-xs text-paper/55">Do<textarea rows={4} value={d.dos} onChange={(e) => set({ dos: e.target.value })} maxLength={600} placeholder={"One rule per line, e.g.\nProduct visible in the first 3 seconds\nTag us and use #ad"} className={`${FIELD} mt-1 py-2`} /></label>
+        <label className="text-xs text-paper/55">Don't<textarea rows={4} value={d.donts} onChange={(e) => set({ donts: e.target.value })} maxLength={600} placeholder={"One rule per line, e.g.\nNo competitor brands in shot\nNo health claims"} className={`${FIELD} mt-1 py-2`} /></label>
         <label className="text-xs text-paper/55">Usage rights<input value={d.usage} onChange={(e) => set({ usage: e.target.value })} maxLength={200} className={`${FIELD} mt-1`} /></label>
+        <label className="text-xs text-paper/55">Contact person<input value={d.contactName} onChange={(e) => set({ contactName: e.target.value })} maxLength={80} placeholder="Your name, shown to artists" className={`${FIELD} mt-1`} /></label>
+        <label className="text-xs text-paper/55">Their role<input value={d.contactRole} onChange={(e) => set({ contactRole: e.target.value })} maxLength={80} placeholder="Brand manager" className={`${FIELD} mt-1`} /></label>
         <label className="text-xs text-paper/55">Notes<input value={d.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={1000} placeholder="Approval by our team before posting" className={`${FIELD} mt-1`} /></label>
       </div>
       <div className="flex flex-wrap items-end gap-3">

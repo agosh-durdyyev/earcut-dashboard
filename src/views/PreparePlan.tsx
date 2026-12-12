@@ -50,7 +50,7 @@ export function PreparePlan({ onClose, onSaved }: { onClose(): void; onSaved?(pl
             <div><p className="mb-1.5 text-xs font-medium text-paper/50">Videos per language</p>
               <div className="flex gap-1">{[3, 5, 7, 10].map((n) => (
                 <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)}
-                  className={`min-h-10 w-11 rounded-xl text-sm font-semibold ${count === n ? "bg-paper text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>{n}</button>
+                  className={`min-h-10 w-11 rounded-xl text-sm font-semibold ${count === n ? "bg-sel text-on-sel" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>{n}</button>
               ))}</div></div>
           </div>
 

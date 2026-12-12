@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>try{var t=localStorage.getItem("earcut.theme");if(t==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+    <!-- Theme: earcut.com passes ?theme= on its studio links (separate origin, separate storage); otherwise the saved choice. -->
+    <script>try{var u=new URL(location.href),q=u.searchParams.get("theme");if(q==="light"||q==="dark"){localStorage.setItem("earcut.theme",q);u.searchParams.delete("theme");history.replaceState(history.state,"",u.pathname+u.search+u.hash)}var t=localStorage.getItem("earcut.theme");if(t==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
     <meta charset="UTF-8" />
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

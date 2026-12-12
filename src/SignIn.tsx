@@ -7,7 +7,7 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
     <main className="flex min-h-screen bg-ink text-paper lg:h-screen lg:overflow-hidden lg:p-3">
       {/* Left: sign-in card */}
       <section className="flex w-full flex-col bg-panel px-6 py-10 sm:px-14 lg:max-w-[600px] lg:overflow-y-auto lg:rounded-3xl lg:py-12">
-        <a href="https://earcut.com" aria-label="Earcut home"><img src="/brand/logo.png" alt="Earcut" className="h-14 w-auto" /></a>
+        <a href="https://earcut.com" aria-label="Earcut home"><img src="/brand/logo.png" alt="Earcut" className="h-14 w-auto light:hidden" /><img src="/brand/logo-dark.png" alt="Earcut" className="hidden h-14 w-auto light:block" /></a>
 
         <div className="my-auto py-12">
           <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-paper/45">Earcut studio · sign in</p>
@@ -71,15 +71,15 @@ function CampaignColumn({ items, dir }: { items: (typeof CAMPAIGNS)[number][]; d
     <div className="overflow-hidden">
       <div className={`flex flex-col gap-4 ${dir === "up" ? "drift-up" : "drift-down"}`}>
         {[...items, ...items].map((c, i) => (
-          <figure key={i} className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
+          <figure key={i} className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-[#000] ring-1 ring-white/10">
             <img src={c.img} alt={`AI-generated example: a fictional artist with ${c.brand} ${c.product}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/70" />
-            <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5 text-[10px] font-semibold text-white">
+            <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5 text-[10px] font-semibold text-[#fff]">
               <span className="rounded-full bg-[#36271f]/85 px-1.5 py-px text-[9px] font-medium leading-4 text-[#f4dfc8]">AI-generated</span>
               <span className="rounded-md bg-black/55 px-2 py-1">Paid partnership</span>
             </div>
-            <p className="absolute inset-x-4 top-[38%] text-center text-xl font-extrabold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">{c.line}</p>
-            <figcaption className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-black">
+            <p className="absolute inset-x-4 top-[38%] text-center text-xl font-extrabold leading-tight text-[#fff] drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">{c.line}</p>
+            <figcaption className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-[#fff] px-3 py-2 text-[#000]">
               <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-wider text-black/50">{c.brand}</span><span className="block truncate text-sm font-bold">{c.product}</span></span>
             </figcaption>
           </figure>

@@ -64,7 +64,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
           </a>
           <div className="flex flex-col gap-1.5">
             {nav.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-11 w-12 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition sm:w-16 sm:text-[10.5px] ${isActive ? "bg-paper text-ink" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
+              <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-11 w-12 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition sm:w-16 sm:text-[10.5px] ${isActive ? "bg-sel text-on-sel" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
                 <span className="relative"><Icon size={19} strokeWidth={1.8} />{to === "/messages" && unread > 0 && <span aria-label={`${unread} unread`} className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-leaf px-1 text-[9px] font-bold text-ink">{unread > 9 ? "9+" : unread}</span>}</span><span className="w-full px-1 text-center leading-tight">{label}</span>
               </NavLink>
             ))}
@@ -124,7 +124,7 @@ function Steps() {
           <li key={s.n} className="flex shrink-0 items-center gap-1">
             {i > 0 && <span className="h-px w-3 bg-white/15 sm:w-6" aria-hidden />}
             <button onClick={s.onClick} aria-label={s.label} aria-current={s.active ? "step" : undefined}
-              className={`flex min-h-9 items-center gap-2 rounded-full px-2.5 transition sm:px-3 ${s.active ? "bg-paper text-ink" : s === next ? "bg-leaf/20 text-leaf ring-1 ring-leaf/50" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
+              className={`flex min-h-9 items-center gap-2 rounded-full px-2.5 transition sm:px-3 ${s.active ? "bg-sel text-on-sel" : s === next ? "bg-leaf/20 text-leaf ring-1 ring-leaf/50" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
               <span className={`grid size-5 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-leaf text-ink" : s.active ? "bg-ink text-paper" : "bg-white/10"}`}>{s.done ? <Check size={12} strokeWidth={3} /> : s.n}</span>
               <span className="hidden md:inline">{s.label}</span>
             </button>

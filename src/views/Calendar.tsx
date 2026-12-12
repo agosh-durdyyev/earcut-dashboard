@@ -123,8 +123,8 @@ function CampaignCalendar({ planId }: { planId: string }) {
           <p className="text-xs text-paper/65">{all.length} posts · {scheduled} scheduled · {posted} posted</p>
           <div className="flex items-center gap-2">
             <Select label="Filter by status" value={status} onChange={(value) => setStatus(value as typeof status)}><option value="all">All posts</option>{STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</Select>
-            <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-paper aria-pressed:text-ink"><LayoutGrid size={16} /></button>
-            <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-paper aria-pressed:text-ink"><List size={16} /></button>
+            <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-sel aria-pressed:text-on-sel"><LayoutGrid size={16} /></button>
+            <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-sel aria-pressed:text-on-sel"><List size={16} /></button>
           </div>
         </div>}
         {error && !selected && <div role="alert" className="mx-4 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error} {!plan && <Button variant="soft" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Retry</Button>}</div>}

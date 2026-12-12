@@ -44,7 +44,7 @@ function Header({ steps, step, onClose, edit }: { steps: string[]; step: number;
         {steps.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             {i > 0 && <span className="h-px w-6 bg-white/15" aria-hidden />}
-            <span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${i < step ? "bg-leaf text-ink" : i === step ? "bg-paper text-ink" : "bg-white/10 text-paper/60"}`}>{i < step ? <Check size={14} strokeWidth={3} /> : i + 1}</span>
+            <span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${i < step ? "bg-leaf text-ink" : i === step ? "bg-sel text-on-sel" : "bg-white/10 text-paper/60"}`}>{i < step ? <Check size={14} strokeWidth={3} /> : i + 1}</span>
             <span className={`hidden sm:inline ${i === step ? "font-semibold" : "text-paper/55"}`}>{s}</span>
           </li>
         ))}
@@ -131,7 +131,7 @@ function ArtistFlow({ initial, edit, onClose }: { initial: ArtistProfile; edit: 
             <div className="inline-flex rounded-xl bg-ink p-1 ring-1 ring-white/10">
               {(["solo", "group"] as const).map((k) => (
                 <button key={k} type="button" onClick={() => set({ kind: k })} aria-pressed={p.kind === k}
-                  className={`min-h-10 rounded-lg px-4 text-sm font-medium ${p.kind === k ? "bg-paper text-ink" : "text-paper/65 hover:text-paper"}`}>{k === "solo" ? "Solo" : music ? "Band or group" : "Group or crew"}</button>
+                  className={`min-h-10 rounded-lg px-4 text-sm font-medium ${p.kind === k ? "bg-sel text-on-sel" : "text-paper/65 hover:text-paper"}`}>{k === "solo" ? "Solo" : music ? "Band or group" : "Group or crew"}</button>
               ))}
             </div>
           </div>
