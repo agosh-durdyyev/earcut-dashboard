@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeDollarSign, Check, Crown, FileText, Megaphone, MessageCircle, Trash2, X } from "lucide-react";
+import { ArrowUpDown, BadgeDollarSign, CalendarClock, Check, ChevronDown, Clapperboard, Crown, FileText, Megaphone, MessageCircle, Trash2, X } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, API, type CampaignWindow, type Deal } from "../api";
 import { getToken } from "../auth";
@@ -19,6 +19,17 @@ type Offer = {
 };
 
 const money = (o: Offer) => (o.amount !== null ? `${o.currency} ${o.amount.toLocaleString("en")}` : o.budget ?? "Budget on request");
+// "2026-12-20" -> "Dec 20", read as a local date so it never shifts a day.
+const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en", { month: "short", day: "numeric" });
+const daysLeft = (iso: string) => Math.ceil((new Date(`${iso}T23:59:59`).getTime() - Date.now()) / 86_400_000);
+type Sort = "newest" | "budget" | "deadline";
+const SORTS: Record<Sort, string> = { newest: "Newest", budget: "Highest budget", deadline: "Soonest deadline" };
+function sortOffers(list: Offer[], by: Sort) {
+  if (by === "budget") return [...list].sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
+  if (by === "deadline") return [...list].sort((a, b) => (a.details?.deadline || "9999").localeCompare(b.details?.deadline || "9999"));
+  return list;
+}
+const GRID = "mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
 const FIELD = "min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-sm placeholder:text-paper/30";
 
 async function downloadInvoice(offerId: string) {
@@ -36,18 +47,19 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
   const campaignsOnly = role === "artist" && params.get("view") === "campaigns";
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [error, setError] = useState("");
+  const [sort, setSort] = useState<Sort>("newest");
   const load = useCallback(() => api<{ offers: Offer[] }>("/offers").then((r) => setOffers(r.offers)).catch((e) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load]);
   const mine = offers?.filter((o) => o.mine) ?? [];
   const bids = (offers?.filter((o) => !o.mine && o.bid && o.status === "open") ?? []).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
-  const open = offers?.filter((o) => !o.mine && !o.bid && o.status === "open") ?? [];
+  const open = sortOffers(offers?.filter((o) => !o.mine && !o.bid && o.status === "open") ?? [], sort);
   const won = offers?.filter((o) => o.acceptedByMe) ?? [];
   const { profiles } = useProfile();
   const group = profiles?.artist?.kind === "group" && profiles.artist.members.length ? profiles.artist : undefined;
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-8">
-      <div className="mx-auto max-w-5xl space-y-10">
+      <div className={`mx-auto space-y-10 ${role === "brand" ? "max-w-5xl" : "max-w-7xl"}`}>
         {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
         {!offers ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div> : role === "brand" ? <>
           <section>
@@ -67,18 +79,24 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
           </div>
           {won.length > 0 && <section>
             <h2 className="text-xl font-bold">Your paid partnerships</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">{won.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} group={group} />)}</div>
+            <div className={GRID}>{won.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} group={group} />)}</div>
           </section>}
           {campaignsOnly && !won.length && <Empty icon={<BadgeDollarSign />} title="No campaigns yet" text="Accept a direct bid or apply for an open offer to get started." action={<Button onClick={() => setParams({})}>Browse offers</Button>} />}
           {!campaignsOnly && bids.length > 0 && <section>
             <h2 className="flex items-center gap-2 text-xl font-bold"><Crown size={20} className="text-leaf" /> Bids for you</h2>
             <p className="mt-1 text-sm text-paper/55">Brands bid for premium artists. Highest first; accept the one that suits you.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">{bids.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+            <div className={GRID}>{bids.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
           </section>}
           {!campaignsOnly && <section>
-            <h2 className="text-xl font-bold">Open offers</h2>
-            <p className="mt-1 text-sm text-paper/55">Apply with one of your songs. The brand approves or declines.</p>
-            {open.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2">{open.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">Open offers <span className="ml-1 text-base font-semibold text-paper/40">{open.length}</span></h2>
+                <p className="mt-1 text-sm text-paper/55">Apply with one of your songs. The brand approves or declines.</p>
+              </div>
+              {open.length > 1 && <label className="flex items-center gap-2 text-sm text-paper/55"><ArrowUpDown size={15} aria-hidden />
+                <Select label="Sort offers" value={sort} onChange={(v) => setSort(v as Sort)} className="w-48">{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>}
+            </div>
+            {open.length ? <div className={GRID}>{open.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
               : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No open offers right now" text="When a brand posts an offer, it shows up here." /></div>}
           </section>}
         </>}
@@ -90,7 +108,7 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
 function Terms({ o }: { o: Offer }) {
   const d = o.details ?? {};
   return (
-    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
       <dt className="text-paper/45">Budget</dt><dd className="font-semibold">{money(o)}</dd>
       <dt className="text-paper/45">Deliverables</dt><dd>{d.deliverables ?? "–"} videos{d.deadline ? ` by ${d.deadline}` : ""}</dd>
       {d.usage && <><dt className="text-paper/45">Usage</dt><dd>{d.usage}</dd></>}
@@ -98,6 +116,38 @@ function Terms({ o }: { o: Offer }) {
       {d.donts && <><dt className="text-paper/45">Don't</dt><dd>{d.donts}</dd></>}
       {d.notes && <><dt className="text-paper/45">Notes</dt><dd>{d.notes}</dd></>}
     </dl>
+  );
+}
+
+// Budget, number of videos and the deadline: what artists compare offers on.
+function KeyFacts({ o }: { o: Offer }) {
+  const d = o.details ?? {};
+  const left = d.deadline ? daysLeft(d.deadline) : null;
+  return (
+    <div className="mt-4 grid grid-cols-3 divide-x divide-white/[0.06] rounded-xl bg-white/[0.04] py-2.5 text-center">
+      <div className="px-2"><p className="text-[11px] text-paper/45">Budget</p><p className="truncate font-bold tabular-nums">{money(o)}</p></div>
+      <div className="px-2"><p className="flex items-center justify-center gap-1 text-[11px] text-paper/45"><Clapperboard size={11} aria-hidden /> Videos</p><p className="font-bold tabular-nums">{d.deliverables ?? "–"}</p></div>
+      <div className="px-2"><p className="flex items-center justify-center gap-1 text-[11px] text-paper/45"><CalendarClock size={11} aria-hidden /> Due</p>
+        <p className={`font-bold ${left !== null && left <= 7 ? "text-[#f0b36a]" : ""}`} title={left !== null ? `${Math.max(left, 0)} days left` : undefined}>{d.deadline ? day(d.deadline) : "Flexible"}</p></div>
+    </div>
+  );
+}
+
+function TermsDisclosure({ o }: { o: Offer }) {
+  const d = o.details ?? {};
+  if (!d.usage && !d.dos && !d.donts && !d.notes) return null;
+  return (
+    <details className="group mt-3 text-xs">
+      <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold text-paper/60 hover:text-paper [&::-webkit-details-marker]:hidden">
+        <ChevronDown size={14} className="transition group-open:rotate-180" aria-hidden /> Terms
+      </summary>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        {d.usage && <><dt className="text-paper/45">Usage</dt><dd>{d.usage}</dd></>}
+        {d.dos && <><dt className="text-paper/45">Do</dt><dd>{d.dos}</dd></>}
+        {d.donts && <><dt className="text-paper/45">Don't</dt><dd>{d.donts}</dd></>}
+        {d.notes && <><dt className="text-paper/45">Notes</dt><dd>{d.notes}</dd></>}
+      </dl>
+    </details>
   );
 }
 
@@ -121,16 +171,16 @@ function SplitList({ o, group }: { o: Offer; group: ArtistProfile }) {
   </div>;
 }
 
-function OfferHead({ o }: { o: Offer }) {
+function OfferHead({ o, compact }: { o: Offer; compact?: boolean }) {
   return (
     <div className="flex gap-4">
-      <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-white text-ink">
-        {o.deal.image ? <img src={o.deal.image} alt="" className="h-full w-full object-contain" /> : <span className="px-2 text-center text-xs font-bold">{o.deal.brand}</span>}
+      <div className={`grid ${compact ? "size-14" : "size-20"} shrink-0 place-items-center overflow-hidden rounded-xl bg-white text-ink`}>
+        {o.deal.image ? <img src={o.deal.image} alt="" className="h-full w-full object-contain" /> : <span className={`px-1 text-center font-bold leading-tight break-words ${compact ? "text-[9px]" : "text-xs"}`}>{o.deal.brand}</span>}
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold uppercase tracking-wider text-paper/50">{o.deal.brand}{o.bid ? " · bid" : ""}</p>
         <p className="font-bold leading-tight">{o.deal.product}</p>
-        {o.deal.brief && <p className="mt-1 text-sm text-paper/65">{o.deal.brief}</p>}
+        {o.deal.brief && <p className={`mt-1 text-sm text-paper/65 ${compact ? "line-clamp-2" : ""}`} title={compact ? o.deal.brief : undefined}>{o.deal.brief}</p>}
       </div>
     </div>
   );
@@ -143,6 +193,7 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
   const [picked, setPick] = useState("");
   const planId = available.some((p) => p.planId === picked) ? picked : available[0]?.planId ?? "";
   const [preparing, setPreparing] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -157,47 +208,60 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
     setBusy(false);
   }
   const app = o.myApplication;
+  const ask = <MessageButton offerId={o.offerId} artistId="me" label={o.acceptedByMe || app ? "Message the brand" : "Ask the brand a question"} iconOnly={!o.acceptedByMe} />;
   return (
-    <article className="rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
-      <OfferHead o={o} />
-      <Terms o={o} />
-      <div className="mt-3 border-t border-white/[0.06] pt-3">
+    <article className={`flex h-full flex-col rounded-2xl bg-ink p-4 ring-1 ${o.bid && !o.acceptedByMe ? "ring-leaf/35" : "ring-white/[0.06]"}`}>
+      <OfferHead o={o} compact />
+      <KeyFacts o={o} />
+      <TermsDisclosure o={o} />
+      <div className="mt-auto pt-4">
+        <div className="border-t border-white/[0.06] pt-3">
         {o.acceptedByMe ? (
           <div className="space-y-3">
             <CampaignStatus o={o} group={group} />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {o.planId && <>
                 <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/videos"); }}>Campaign videos</Button>
                 <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/calendar"); }}>Schedule posts</Button>
               </>}
-              {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Proforma invoice</Button>}
-              <MessageButton offerId={o.offerId} artistId="me" label="Message the brand" />
+              {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Invoice</Button>}
+              {ask}
             </div>
           </div>
         ) : app && !o.bid ? (
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p><MessageButton offerId={o.offerId} artistId="me" label="Message the brand" /></div>
-        ) : songs.length ? (
+          <div className="flex items-center justify-between gap-2"><p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p>{ask}</div>
+        ) : !songs.length ? (
+          <div className="flex gap-2"><Button variant="soft" className="flex-1" onClick={() => go("/songs")}>Add a released song</Button>{ask}</div>
+        ) : applying && available.length ? (
           <div className="space-y-2">
-            {!!available.length && <>
-              <Select label="Song" value={planId} onChange={setPick} className="w-full">{available.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}</Select>
-              {!o.bid && <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="A note to the brand (optional)" className={FIELD} />}
-              <Button onClick={apply} disabled={busy || !planId} className="w-full">{busy ? <Spinner /> : o.bid ? "Accept this bid" : "Apply"}</Button>
-            </>}
-            <Button variant="soft" onClick={() => setPreparing(true)}>Prepare a plan for this offer</Button>
-            <MessageButton offerId={o.offerId} artistId="me" label="Ask the brand a question" />
+            <Select label="Song" value={planId} onChange={setPick} className="w-full">{available.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}</Select>
+            {!o.bid && <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="A note to the brand (optional)" className={FIELD} />}
+            <div className="flex gap-2">
+              <Button onClick={apply} disabled={busy || !planId} className="flex-1">{busy ? <Spinner /> : o.bid ? "Accept bid" : "Send application"}</Button>
+              <Button variant="ghost" onClick={() => setApplying(false)} disabled={busy}>Cancel</Button>
+            </div>
+            <button onClick={() => setPreparing(true)} className="text-xs text-paper/55 underline-offset-2 hover:text-paper hover:underline">Or prepare a new plan for this offer</button>
           </div>
-        ) : <Button variant="soft" onClick={() => go("/songs")}>Add a released song</Button>}
+        ) : (
+          <div className="flex gap-2">
+            {available.length ? <Button onClick={() => setApplying(true)} className="flex-1">{o.bid ? "Accept this bid" : "Apply"}</Button>
+              : <Button variant="soft" onClick={() => setPreparing(true)} className="flex-1">Prepare a plan for this offer</Button>}
+            {ask}
+          </div>
+        )}
         {error && <p className="mt-2 text-xs text-[#f0a3ad]">{error}</p>}
+        </div>
       </div>
-      {preparing && <PreparePlan onClose={() => setPreparing(false)} onSaved={setPick} />}
+      {preparing && <PreparePlan onClose={() => setPreparing(false)} onSaved={(id) => { setPick(id); setApplying(true); }} />}
     </article>
   );
 }
 
 // Opens the inbox on this offer's conversation with one artist ("me" = the signed-in artist).
-function MessageButton({ offerId, artistId, label = "Message" }: { offerId: string; artistId: string; label?: string }) {
+function MessageButton({ offerId, artistId, label = "Message", iconOnly }: { offerId: string; artistId: string; label?: string; iconOnly?: boolean }) {
   const go = useNavigate();
-  return <Button variant="soft" onClick={() => go(`/messages?offer=${offerId}&artist=${encodeURIComponent(artistId)}`)}><MessageCircle size={14} /> {label}</Button>;
+  return <Button variant="soft" aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} className={iconOnly ? "px-3" : ""}
+    onClick={() => go(`/messages?offer=${offerId}&artist=${encodeURIComponent(artistId)}`)}><MessageCircle size={14} />{!iconOnly && ` ${label}`}</Button>;
 }
 
 function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
