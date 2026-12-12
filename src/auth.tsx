@@ -64,7 +64,7 @@ export function GoogleButton({ onUser }: { onUser: (u: User) => void }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <div ref={el} className="min-h-[44px]" />
-      {error && <p className="max-w-xs text-center text-sm text-orange-400">{error}</p>}
+      {error && <p className="max-w-xs text-center text-sm text-[#9cc97a]">{error}</p>}
     </div>
   );
 }
