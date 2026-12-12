@@ -1,22 +1,42 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeDollarSign, Check, Megaphone, Trash2 } from "lucide-react";
+import { BadgeDollarSign, Check, Crown, FileText, Megaphone, Trash2, X } from "lucide-react";
 import { useNavigate } from "react-router";
-import { api, type Deal } from "../api";
+import { api, API, type Deal } from "../api";
+import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
 import { DealForm, dealReady, emptyDeal } from "./Deal";
 
-type Offer = { offerId: string; deal: Deal; budget: string | null; status: string; brandName: string; mine: boolean; acceptedByMe: boolean; acceptedName: string | null; planId: string | null };
+type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string };
+type Application = { applicationId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
+type Offer = {
+  offerId: string; deal: Deal; details: Details; budget: string | null; amount: number | null; currency: string; status: string; brandName: string;
+  mine: boolean; bid: boolean; targetName: string | null; acceptedName: string | null; acceptedByMe: boolean; planId: string | null; invoice: boolean;
+  myApplication: { status: string; note: string | null } | null; applications: Application[];
+};
 
-// Brands post offers; artists accept one onto a plan and Earcut makes the videos with the product in them.
+const money = (o: Offer) => (o.amount !== null ? `${o.currency} ${o.amount.toLocaleString("en")}` : o.budget ?? "Budget on request");
+const FIELD = "min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-sm placeholder:text-paper/30";
+
+async function downloadInvoice(offerId: string) {
+  const r = await fetch(`${API}/offers/${offerId}/invoice.pdf`, { headers: { authorization: `Bearer ${getToken()}` } });
+  if (!r.ok) return;
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: `earcut-invoice-${offerId.slice(0, 8)}.pdf` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// Brand owners post offers or bid for premium artists; artists apply, accept bids and download invoices.
 export default function DealsView({ role = "artist" }: { role?: "artist" | "brand" }) {
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => api<{ offers: Offer[] }>("/offers").then((r) => setOffers(r.offers)).catch((e) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load]);
-  const open = offers?.filter((o) => !o.mine && o.status === "open") ?? [];
-  const accepted = offers?.filter((o) => o.acceptedByMe) ?? [];
   const mine = offers?.filter((o) => o.mine) ?? [];
+  const bids = (offers?.filter((o) => !o.mine && o.bid && o.status === "open") ?? []).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
+  const open = offers?.filter((o) => !o.mine && !o.bid && o.status === "open") ?? [];
+  const won = offers?.filter((o) => o.acceptedByMe) ?? [];
 
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-8">
@@ -25,21 +45,29 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
         {!offers ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div> : role === "brand" ? <>
           <section>
             <h2 className="flex items-center gap-2 text-xl font-bold"><Megaphone size={20} /> Post an offer</h2>
-            <p className="mt-1 text-sm text-paper/55">Describe the product and what you want. Artists accept it for a song, Earcut makes the videos with your product in them.</p>
+            <p className="mt-1 text-sm text-paper/55">Be specific: artists apply against these terms, and the invoice uses them.</p>
             <PostOffer onPosted={load} />
           </section>
           <section>
             <h2 className="text-xl font-bold">Your offers</h2>
-            {mine.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2">{mine.map((o) => <OfferCard key={o.offerId} offer={o} onChange={load} />)}</div>
+            {mine.length ? <div className="mt-4 space-y-4">{mine.map((o) => <BrandOffer key={o.offerId} offer={o} onChange={load} />)}</div>
               : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No offers yet" text="Post your first offer above." /></div>}
           </section>
         </> : <>
+          {won.length > 0 && <section>
+            <h2 className="text-xl font-bold">Your deals</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">{won.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+          </section>}
+          {bids.length > 0 && <section>
+            <h2 className="flex items-center gap-2 text-xl font-bold"><Crown size={20} className="text-leaf" /> Bids for you</h2>
+            <p className="mt-1 text-sm text-paper/55">Brands bid for premium artists. Highest first; accept the one that suits you.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">{bids.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+          </section>}
           <section>
-            <h2 className="text-xl font-bold">Brand offers</h2>
-            <p className="mt-1 text-sm text-paper/55">Accept one and your videos for that song feature the product, with a “Paid partnership” tag.</p>
-            {!open.length && !accepted.length
-              ? <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No open offers right now" text="When a brand posts an offer, it shows up here." /></div>
-              : <div className="mt-4 grid gap-4 sm:grid-cols-2">{[...accepted, ...open].map((o) => <OfferCard key={o.offerId} offer={o} onChange={load} />)}</div>}
+            <h2 className="text-xl font-bold">Open offers</h2>
+            <p className="mt-1 text-sm text-paper/55">Apply with one of your songs. The brand approves or declines.</p>
+            {open.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2">{open.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+              : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No open offers right now" text="When a brand posts an offer, it shows up here." /></div>}
           </section>
         </>}
       </div>
@@ -47,39 +75,109 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
   );
 }
 
-function OfferCard({ offer, onChange }: { offer: Offer; onChange(): void }) {
+function Terms({ o }: { o: Offer }) {
+  const d = o.details ?? {};
+  return (
+    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+      <dt className="text-paper/45">Budget</dt><dd className="font-semibold">{money(o)}</dd>
+      <dt className="text-paper/45">Deliverables</dt><dd>{d.deliverables ?? "–"} videos{d.deadline ? ` by ${d.deadline}` : ""}</dd>
+      {d.usage && <><dt className="text-paper/45">Usage</dt><dd>{d.usage}</dd></>}
+      {d.dos && <><dt className="text-paper/45">Do</dt><dd>{d.dos}</dd></>}
+      {d.donts && <><dt className="text-paper/45">Don't</dt><dd>{d.donts}</dd></>}
+      {d.notes && <><dt className="text-paper/45">Notes</dt><dd>{d.notes}</dd></>}
+    </dl>
+  );
+}
+
+function OfferHead({ o }: { o: Offer }) {
+  return (
+    <div className="flex gap-4">
+      <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-white text-ink">
+        {o.deal.image ? <img src={o.deal.image} alt="" className="h-full w-full object-contain" /> : <span className="px-2 text-center text-xs font-bold">{o.deal.brand}</span>}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-paper/50">{o.deal.brand}{o.bid ? " · bid" : ""}</p>
+        <p className="font-bold leading-tight">{o.deal.product}</p>
+        {o.deal.brief && <p className="mt-1 text-sm text-paper/65">{o.deal.brief}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ArtistOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
   const { plans, setPlanId } = useStudio();
   const go = useNavigate();
   const [planId, setPick] = useState(plans[0]?.planId ?? "");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const d = offer.deal;
-  async function accept() {
+  async function apply() {
     setBusy(true); setError("");
-    try { await api(`/offers/${offer.offerId}/accept`, { method: "POST", body: JSON.stringify({ planId }) }); setPlanId(planId); go("/videos"); }
-    catch (e) { setError((e as Error).message); setBusy(false); }
+    try { await api(`/offers/${o.offerId}/apply`, { method: "POST", body: JSON.stringify({ planId, note }) }); onChange(); }
+    catch (e) { setError((e as Error).message); }
+    setBusy(false);
   }
-  async function remove() { await api(`/offers/${offer.offerId}`, { method: "DELETE" }).catch(() => {}); onChange(); }
+  const app = o.myApplication;
   return (
-    <article className="flex gap-4 rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
-      <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-white text-ink">
-        {d.image ? <img src={d.image} alt="" className="h-full w-full object-contain" /> : <span className="px-2 text-center text-xs font-bold">{d.brand}</span>}
+    <article className="rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
+      <OfferHead o={o} />
+      <Terms o={o} />
+      <div className="mt-3 border-t border-white/[0.06] pt-3">
+        {o.acceptedByMe ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1 text-sm font-semibold text-leaf"><Check size={14} /> Deal on</span>
+            <Button variant="soft" onClick={() => { if (o.planId) setPlanId(o.planId); go("/videos"); }}>See the videos</Button>
+            {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Invoice</Button>}
+          </div>
+        ) : app && !o.bid ? (
+          <p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p>
+        ) : plans.length ? (
+          <div className="space-y-2">
+            <Select label="Song" value={planId} onChange={setPick} className="w-full">{plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title}</option>)}</Select>
+            {!o.bid && <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="A note to the brand (optional)" className={FIELD} />}
+            <Button onClick={apply} disabled={busy || !planId} className="w-full">{busy ? <Spinner /> : o.bid ? "Accept this bid" : "Apply"}</Button>
+          </div>
+        ) : <p className="text-xs text-paper/50">Make videos for a song first, then apply.</p>}
+        {error && <p className="mt-2 text-xs text-[#f0a3ad]">{error}</p>}
       </div>
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-paper/50">{d.brand}{offer.budget ? ` · ${offer.budget}` : ""}</p>
-        <p className="font-bold leading-tight">{d.product}</p>
-        {d.brief && <p className="text-sm text-paper/65">{d.brief}</p>}
-        {offer.mine
-          ? <div className="flex items-center gap-2 pt-1 text-xs">{offer.status === "accepted" ? <span className="flex items-center gap-1 text-leaf"><Check size={14} /> Accepted by {offer.acceptedName}</span> : <><span className="text-paper/50">Open</span><button onClick={remove} className="ml-auto flex items-center gap-1 text-paper/50 hover:text-paper"><Trash2 size={13} /> Withdraw</button></>}</div>
-          : offer.acceptedByMe
-            ? <button onClick={() => { if (offer.planId) setPlanId(offer.planId); go("/videos"); }} className="flex items-center gap-1 pt-1 text-sm font-semibold text-leaf"><Check size={14} /> Accepted · see the videos</button>
-            : plans.length
-              ? <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Select label="Plan" value={planId} onChange={setPick} className="min-w-0 flex-1">{plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title}</option>)}</Select>
-                  <Button onClick={accept} disabled={busy || !planId}>{busy ? <Spinner /> : "Accept"}</Button>
-                </div>
-              : <p className="pt-1 text-xs text-paper/50">Make videos for a song first, then accept.</p>}
-        {error && <p className="text-xs text-[#f0a3ad]">{error}</p>}
+    </article>
+  );
+}
+
+function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
+  const [busy, setBusy] = useState("");
+  async function decide(id: string, d: "approve" | "reject") { setBusy(id); await api(`/applications/${id}/${d}`, { method: "POST" }).catch(() => {}); setBusy(""); onChange(); }
+  async function withdraw() { await api(`/offers/${o.offerId}`, { method: "DELETE" }).catch(() => {}); onChange(); }
+  const pending = o.applications.filter((a) => a.status === "pending");
+  return (
+    <article className="rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1"><OfferHead o={o} /></div>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${o.status === "accepted" ? "bg-leaf/15 text-leaf" : "bg-white/[0.06] text-paper/70"}`}>
+          {o.status === "accepted" ? `Deal with ${o.acceptedName}` : o.bid ? `Bid to ${o.targetName}` : pending.length ? `${pending.length} to review` : "Open"}
+        </span>
+      </div>
+      <Terms o={o} />
+      {o.applications.length > 0 && (
+        <ul className="mt-3 space-y-2 border-t border-white/[0.06] pt-3">
+          {o.applications.map((a) => (
+            <li key={a.applicationId} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold">{a.artistName}</span>
+              {a.songTitle && <span className="text-paper/55">with “{a.songTitle}”</span>}
+              {a.note && <span className="w-full text-xs text-paper/55">“{a.note}”</span>}
+              <span className="ml-auto flex items-center gap-2">
+                {a.status === "pending" && o.status === "open" ? <>
+                  <Button variant="soft" onClick={() => decide(a.applicationId, "reject")} disabled={!!busy}><X size={14} /> Decline</Button>
+                  <Button onClick={() => decide(a.applicationId, "approve")} disabled={!!busy}>{busy === a.applicationId ? <Spinner /> : <Check size={14} />} Approve</Button>
+                </> : <span className={`text-xs ${a.status === "approved" ? "text-leaf" : "text-paper/45"}`}>{a.status}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
+        {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Invoice (PDF)</Button>}
+        {o.status === "open" && <button onClick={withdraw} className="ml-auto flex items-center gap-1 text-xs text-paper/50 hover:text-paper"><Trash2 size={13} /> Withdraw</button>}
       </div>
     </article>
   );
@@ -87,21 +185,45 @@ function OfferCard({ offer, onChange }: { offer: Offer; onChange(): void }) {
 
 function PostOffer({ onPosted }: { onPosted(): void }) {
   const [deal, setDeal] = useState<Deal>(emptyDeal());
-  const [budget, setBudget] = useState("");
+  const [d, setD] = useState({ deliverables: 3, deadline: "", dos: "", donts: "", usage: "Organic posts on the artist's TikTok, Instagram and YouTube for 30 days", notes: "" });
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("EUR");
+  const [target, setTarget] = useState("");
+  const [premium, setPremium] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  useEffect(() => { api<{ artists: { id: string; name: string }[] }>("/artists/premium").then((r) => setPremium(r.artists)).catch(() => {}); }, []);
   async function post() {
     setBusy(true); setMsg("");
-    try { await api("/offers", { method: "POST", body: JSON.stringify({ deal, budget }) }); setDeal(emptyDeal()); setBudget(""); setMsg("Posted. Artists can see it now."); onPosted(); }
-    catch (e) { setMsg((e as Error).message); }
+    try {
+      await api("/offers", { method: "POST", body: JSON.stringify({ deal, details: d, amount: amount || undefined, currency, targetUser: target || undefined }) });
+      setDeal(emptyDeal()); setAmount(""); setTarget(""); setMsg(target ? "Bid sent." : "Posted. Artists can apply now."); onPosted();
+    } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   }
+  const set = (p: Partial<typeof d>) => setD({ ...d, ...p });
   return (
-    <div className="mt-4 space-y-3 rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
+    <div className="mt-4 space-y-4 rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
       <DealForm value={deal} onChange={setDeal} />
-      <div className="flex flex-wrap items-center gap-3">
-        <input value={budget} onChange={(e) => setBudget(e.target.value)} maxLength={60} placeholder="Budget, e.g. €800 for 5 videos" aria-label="Budget" className="min-h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-panel px-3 text-sm placeholder:text-paper/30" />
-        <Button onClick={post} disabled={busy || !dealReady(deal)}>{busy ? <Spinner /> : null} Post offer</Button>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <label className="text-xs text-paper/55">Videos<input type="number" min={1} max={50} value={d.deliverables} onChange={(e) => set({ deliverables: Number(e.target.value) || 1 })} className={`${FIELD} mt-1`} /></label>
+        <label className="text-xs text-paper/55">Deadline<input type="date" value={d.deadline} onChange={(e) => set({ deadline: e.target.value })} className={`${FIELD} mt-1 [color-scheme:dark]`} /></label>
+        <label className="text-xs text-paper/55">Budget<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="1500" className={`${FIELD} mt-1`} /></label>
+        <label className="text-xs text-paper/55">Currency<select value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${FIELD} mt-1`}>{["EUR", "RON", "USD"].map((c) => <option key={c}>{c}</option>)}</select></label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs text-paper/55">Do<textarea rows={2} value={d.dos} onChange={(e) => set({ dos: e.target.value })} maxLength={600} placeholder="Show the can in the first 3 seconds; outdoor, daylight" className={`${FIELD} mt-1 py-2`} /></label>
+        <label className="text-xs text-paper/55">Don't<textarea rows={2} value={d.donts} onChange={(e) => set({ donts: e.target.value })} maxLength={600} placeholder="No alcohol, no competitor brands, no driving" className={`${FIELD} mt-1 py-2`} /></label>
+        <label className="text-xs text-paper/55">Usage rights<input value={d.usage} onChange={(e) => set({ usage: e.target.value })} maxLength={200} className={`${FIELD} mt-1`} /></label>
+        <label className="text-xs text-paper/55">Notes<input value={d.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={1000} placeholder="Approval by our team before posting" className={`${FIELD} mt-1`} /></label>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="min-w-0 flex-1 text-xs text-paper/55">Send to
+          <select value={target} onChange={(e) => setTarget(e.target.value)} className={`${FIELD} mt-1`}>
+            <option value="">All artists (open offer)</option>
+            {premium.map((a) => <option key={a.id} value={a.id}>Bid to premium artist: {a.name}</option>)}
+          </select></label>
+        <Button onClick={post} disabled={busy || !dealReady(deal)}>{busy ? <Spinner /> : null} {target ? "Send bid" : "Post offer"}</Button>
       </div>
       {msg && <p className="text-sm text-paper/60">{msg}</p>}
     </div>
