@@ -1,4 +1,5 @@
-import { GoogleButton, type User, DemoButtons } from "./auth";
+import { useState } from "react";
+import { GoogleButton, type User, DemoButtons, type Role } from "./auth";
 
 // Sample content for the showcase. Artist and song are fictional (Mara Vale, "Night Drive").
 type Tile = { kind: "video"; template: string; hook: string; bg: string } | { kind: "hook"; market: string; lang: string; hook: string; note: string };
@@ -54,6 +55,7 @@ function Column({ tiles, dir }: { tiles: Tile[]; dir: "up" | "down" }) {
 }
 
 export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
+  const [role, setRole] = useState<Role>(() => (new URLSearchParams(location.search).get("as") === "brand" ? "brand" : "artist"));
   const cols = [TILES.filter((_, i) => i % 3 === 0), TILES.filter((_, i) => i % 3 === 1), TILES.filter((_, i) => i % 3 === 2)];
   return (
     <main className="flex min-h-screen bg-ink text-paper lg:h-screen lg:overflow-hidden lg:p-3">
@@ -63,10 +65,16 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
 
         <div className="my-auto py-12">
           <h1 className="text-[44px] font-extrabold leading-[1.05] tracking-tight">Sign in to<br />the studio</h1>
-          <p className="mt-4 max-w-sm text-paper/60">Turn your song into short videos with lyrics, beat-cut footage and hooks, ready for TikTok, Reels and Shorts.</p>
+          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post offers to artists. They accept, Earcut makes the videos with your product in them." : "Turn your song into short videos with lyrics, beat-cut footage and hooks, ready for TikTok, Reels and Shorts."}</p>
 
-          <p className="mb-3 mt-10 text-sm font-medium text-paper/80">Continue with</p>
-          <GoogleButton onUser={onUser} />
+          <div role="radiogroup" aria-label="I am" className="mt-10 inline-flex rounded-xl bg-white/[0.06] p-1">
+            {(["artist", "brand"] as const).map((r) => (
+              <button key={r} role="radio" aria-checked={role === r} onClick={() => setRole(r)}
+                className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${role === r ? "bg-paper text-ink" : "text-paper/70 hover:text-paper"}`}>{r === "artist" ? "I'm an artist" : "I'm a brand"}</button>
+            ))}
+          </div>
+          <p className="mb-3 mt-6 text-sm font-medium text-paper/80">Continue with</p>
+          <GoogleButton onUser={onUser} role={role} />
           <div className="mt-5"><DemoButtons onUser={onUser} /></div>
 
           <ol className="mt-12 space-y-4 border-t border-white/10 pt-8 text-sm text-paper/70">

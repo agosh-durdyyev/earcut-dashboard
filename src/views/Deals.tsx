@@ -9,7 +9,7 @@ import { DealForm, dealReady, emptyDeal } from "./Deal";
 type Offer = { offerId: string; deal: Deal; budget: string | null; status: string; brandName: string; mine: boolean; acceptedByMe: boolean; acceptedName: string | null; planId: string | null };
 
 // Brands post offers; artists accept one onto a plan and Earcut makes the videos with the product in them.
-export default function DealsView() {
+export default function DealsView({ role = "artist" }: { role?: "artist" | "brand" }) {
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => api<{ offers: Offer[] }>("/offers").then((r) => setOffers(r.offers)).catch((e) => setError(e.message)), []);
@@ -22,19 +22,24 @@ export default function DealsView() {
     <div className="h-full overflow-y-auto p-4 sm:p-8">
       <div className="mx-auto max-w-5xl space-y-10">
         {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
-        {!offers ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div> : <>
+        {!offers ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div> : role === "brand" ? <>
+          <section>
+            <h2 className="flex items-center gap-2 text-xl font-bold"><Megaphone size={20} /> Post an offer</h2>
+            <p className="mt-1 text-sm text-paper/55">Describe the product and what you want. Artists accept it for a song, Earcut makes the videos with your product in them.</p>
+            <PostOffer onPosted={load} />
+          </section>
+          <section>
+            <h2 className="text-xl font-bold">Your offers</h2>
+            {mine.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2">{mine.map((o) => <OfferCard key={o.offerId} offer={o} onChange={load} />)}</div>
+              : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No offers yet" text="Post your first offer above." /></div>}
+          </section>
+        </> : <>
           <section>
             <h2 className="text-xl font-bold">Brand offers</h2>
             <p className="mt-1 text-sm text-paper/55">Accept one and your videos for that song feature the product, with a “Paid partnership” tag.</p>
             {!open.length && !accepted.length
               ? <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No open offers right now" text="When a brand posts an offer, it shows up here." /></div>
               : <div className="mt-4 grid gap-4 sm:grid-cols-2">{[...accepted, ...open].map((o) => <OfferCard key={o.offerId} offer={o} onChange={load} />)}</div>}
-          </section>
-          <section>
-            <h2 className="flex items-center gap-2 text-xl font-bold"><Megaphone size={20} /> For brands: post an offer</h2>
-            <p className="mt-1 text-sm text-paper/55">Describe the product and what you want. Artists accept, Earcut makes the videos.</p>
-            <PostOffer onPosted={load} />
-            {mine.length > 0 && <div className="mt-6 grid gap-4 sm:grid-cols-2">{mine.map((o) => <OfferCard key={o.offerId} offer={o} onChange={load} />)}</div>}
           </section>
         </>}
       </div>

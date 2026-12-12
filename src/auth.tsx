@@ -4,7 +4,8 @@ const API = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 const KEY = "earcut.session";
 
-export type User = { sub: string; email: string; name?: string; picture?: string };
+export type Role = "artist" | "brand";
+export type User = { sub: string; email: string; name?: string; picture?: string; role?: Role };
 type GoogleId = {
   initialize(o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string }): void;
   renderButton(el: HTMLElement, o: Record<string, unknown>): void;
@@ -36,8 +37,10 @@ export function useAuth() {
   return { user, ready, setUser, signOut };
 }
 
-export function GoogleButton({ onUser }: { onUser: (u: User) => void }) {
+export function GoogleButton({ onUser, role }: { onUser: (u: User) => void; role?: Role }) {
   const el = useRef<HTMLDivElement>(null);
+  const roleRef = useRef(role);
+  roleRef.current = role;
   const [error, setError] = useState("");
   useEffect(() => {
     if (!CLIENT_ID) return setError("Google sign-in isn't configured yet (VITE_GOOGLE_CLIENT_ID).");
@@ -50,7 +53,7 @@ export function GoogleButton({ onUser }: { onUser: (u: User) => void }) {
         client_id: CLIENT_ID,
         callback: async ({ credential }) => {
           setError("");
-          const r = await fetch(`${API}/auth/google`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential }) });
+          const r = await fetch(`${API}/auth/google`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential, role: roleRef.current }) });
           const d = await r.json().catch(() => ({}));
           if (!r.ok) return setError(d.error ?? "Sign-in failed");
           try { localStorage.setItem(KEY, d.token); } catch { /* ignore */ }
@@ -92,4 +95,10 @@ export function DemoButtons({ onUser }: { onUser: (u: User) => void }) {
       {error && <p className="text-sm text-[#f0a3ad]">{error}</p>}
     </div>
   );
+}
+
+// Switch between the artist and the brand Studio.
+export async function switchRole(role: Role): Promise<void> {
+  const r = await fetch(`${API}/auth/role`, { method: "PATCH", headers: { "content-type": "application/json", authorization: `Bearer ${getToken()}` }, body: JSON.stringify({ role }) });
+  if (!r.ok) throw new Error("Couldn't switch");
 }
