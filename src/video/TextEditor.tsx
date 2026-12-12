@@ -57,8 +57,8 @@ export function EditVideoText({ video, onSaved }: { video: Video; onSaved(video:
 
   return (
     <>
-      <Button variant="soft" className="min-h-11 w-full" onClick={open} disabled={loading}>
-        {loading ? <Spinner /> : <Pencil size={15} aria-hidden="true" />} Edit video text
+      <Button variant="soft" className="min-h-9 w-full px-2 text-xs" onClick={open} disabled={loading} title="Edit the on-screen text">
+        {loading ? <Spinner /> : <Pencil size={15} aria-hidden="true" />} Text
       </Button>
       {error && <p role="alert" className="text-xs text-[#f0a3ad]">{error}</p>}
       {editing && <Editor video={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}

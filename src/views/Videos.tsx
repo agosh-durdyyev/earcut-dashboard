@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, Clapperboard, Download, Film, Mic, Package, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, Clapperboard, Download, Film, Mic, MoreHorizontal, Package, Sparkles, Trash2 } from "lucide-react";
 import { api, TEMPLATE_LABEL, type Plan, type Video } from "../api";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
@@ -123,12 +123,14 @@ export default function VideosView() {
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
-          {!!videos?.length && <Button variant="soft" onClick={() => makeAll()} disabled={!!busy || !plan}><RefreshCw size={16} /> Rebuild</Button>}
           {plan && <DealButton plan={plan} onSaved={(p) => { setPlan(p); void makeAll(p); }} />}
-          {plan && <DeleteButton label="Delete all" onConfirm={async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); }} />}
-          {!!videos?.length && <Button variant="soft" onClick={renderAll} disabled={!needsRender}><Film size={16} /> Render all MP4s</Button>}
-          {videos?.length ? <Button onClick={downloadPack} disabled={!ready}><Package size={16} /> Download pack{ready ? ` (${ready})` : ""}</Button>
-            : <Button onClick={() => makeAll()} disabled={!!busy || !plan}><Sparkles size={16} /> Make all videos</Button>}
+          {plan && <MoreMenu items={[
+            ...(videos?.length ? [{ label: "Rebuild all videos", onClick: () => void makeAll(), disabled: !!busy }] : []),
+            ...(videos?.length ? [{ label: "Render all MP4s", onClick: () => void renderAll(), disabled: !needsRender }] : []),
+            { label: "Delete these videos", danger: true, onClick: async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); } },
+          ]} />}
+          {videos?.length ? <Button onClick={ready ? downloadPack : renderAll} disabled={!ready && !needsRender}><Package size={16} /> {ready ? `Download all (${ready})` : "Render all to download"}</Button>
+            : <Button onClick={() => makeAll()} disabled={!!busy || !plan}><Sparkles size={16} /> Make videos</Button>}
         </div>
       </div>
       {plan && <LookPanel key={plan.planId} plan={plan} footage={footage} onRestyled={(p) => { setPlan(p); if (videos?.length) void makeAll(p); }} />}
@@ -141,15 +143,23 @@ export default function VideosView() {
               {videos.map((v) => {
                 const post = plan?.markets.find((m) => m.market === v.market)?.posts[v.index];
                 return (
-                  <figure key={v.videoId} className="space-y-2">
+                  <figure key={v.videoId} className="flex flex-col gap-2 rounded-2xl bg-white/[0.03] p-2 ring-1 ring-white/[0.06]">
                     <Preview spec={v.spec} audioUrl={v.previewAudioUrl ?? v.audioUrl} voiceoverUrl={v.voiceoverUrl} lazyAudio />
-                    <figcaption className="flex items-center gap-2 text-xs text-paper/60">
-                      <MarketBadge code={v.market} small /><span>{post ? `${post.day === 0 ? "Release day" : `D${post.day > 0 ? "+" : ""}${post.day}`} · ${post.time}` : ""}</span><span className="ml-auto truncate">{TEMPLATE_LABEL[v.template] ?? v.template}</span><span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-paper/60" title="Made with AI assistance. Turn on the platform's AI label when you post.">AI-assisted</span>
+                    <figcaption className="space-y-1 px-1">
+                      <p className="line-clamp-2 text-sm font-semibold leading-snug" title={post?.hook}>{post?.hook ?? TEMPLATE_LABEL[v.template] ?? v.template}</p>
+                      <p className="flex items-center gap-2 text-[11px] text-paper/50">
+                        <MarketBadge code={v.market} small />
+                        <span>{post ? `${post.day === 0 ? "Release day" : `D${post.day > 0 ? "+" : ""}${post.day}`} · ${post.time}` : ""}</span>
+                        <span className="ml-auto rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px]" title="Made with AI assistance. Turn on the platform's AI label when you post.">AI</span>
+                      </p>
                     </figcaption>
-                    <div className="grid grid-cols-2 gap-2"><EditVideoText video={v} onSaved={updateVideo} /><EditSequence video={v} onSaved={updateVideo} /></div>
+                    <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5">
+                      <EditVideoText video={v} onSaved={updateVideo} />
+                      <EditSequence video={v} onSaved={updateVideo} />
+                      <RenderBar v={v} onRender={() => renderOne(v)} />
+                      <MoreMenu compact items={[{ label: "Delete video", danger: true, onClick: async () => { await api(`/videos/${v.videoId}`, { method: "DELETE" }); setVideos((vs) => vs?.filter((x) => x.videoId !== v.videoId) ?? null); setPlan((p) => p && { ...p, markets: p.markets.map((m) => m.market !== v.market ? m : { ...m, posts: m.posts.map((po, i) => (i === v.index ? { ...po, removed: true } : po)) }) }); } }]} />
+                    </div>
                     {voiceoverEnabled && (v.template === "green_screen" || post?.angle === "story") && <VoiceoverControl video={v} onGenerated={updateVideo} />}
-                    <RenderBar v={v} onRender={() => renderOne(v)} />
-                    <DeleteButton label="Delete video" onConfirm={async () => { await api(`/videos/${v.videoId}`, { method: "DELETE" }); setVideos((vs) => vs?.filter((x) => x.videoId !== v.videoId) ?? null); setPlan((p) => p && { ...p, markets: p.markets.map((m) => m.market !== v.market ? m : { ...m, posts: m.posts.map((po, i) => (i === v.index ? { ...po, removed: true } : po)) }) }); }} />
                   </figure>
                 );
               })}
@@ -184,42 +194,42 @@ function VoiceoverControl({ video, onGenerated }: { video: Video; onGenerated(vi
 }
 
 function RenderBar({ v, onRender }: { v: Video; onRender(): void }) {
-  if (v.downloadUrl)
-    return (
-      <div className="flex flex-wrap gap-2">
-        <a href={v.downloadUrl} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-leaf px-3 text-sm font-semibold whitespace-nowrap text-ink hover:brightness-110"><Download size={15} /> Download MP4</a>
-        <Button variant="soft" onClick={onRender} aria-label="Render MP4 again" title="Render MP4 again" className="size-11 px-0"><RefreshCw size={15} aria-hidden="true" /></Button>
-      </div>
-    );
-  if (busyStatus(v)) {
-    const p = v.progress ?? 0;
-    return (
-      <div className="relative h-9 overflow-hidden rounded-xl bg-white/[0.06] text-sm">
-        <div className="absolute inset-y-0 left-0 bg-leaf/30 transition-[width] duration-500" style={{ width: `${v.status === "queued" ? 0 : p}%` }} />
-        <span className="relative flex h-full items-center justify-center gap-2 text-paper/80"><Spinner /> {v.status === "queued" ? "Waiting to render…" : `Rendering ${p}%`}</span>
-      </div>
-    );
-  }
+  const base = "flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold";
+  if (v.downloadUrl && !v.stale) return <a href={v.downloadUrl} className={`${base} bg-leaf text-ink hover:brightness-110`} title="Download MP4"><Download size={14} /> MP4</a>;
+  if (busyStatus(v)) return <span className={`${base} relative overflow-hidden bg-white/[0.06] text-paper/80`} title="Rendering"><span className="absolute inset-y-0 left-0 bg-leaf/30" style={{ width: `${v.status === "queued" ? 0 : v.progress ?? 0}%` }} /><span className="relative flex items-center gap-1"><Spinner /> {v.status === "queued" ? "…" : `${v.progress ?? 0}%`}</span></span>;
   return (
-    <div className="space-y-1">
-      <button onClick={onRender} className="flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-white/[0.06] text-sm font-medium text-paper/85 hover:bg-white/[0.1]">
-        {v.status === "failed" ? <AlertTriangle size={15} className="text-[#f0a3ad]" /> : <Film size={15} />}
-        {v.status === "failed" ? "Retry render" : v.stale ? "Render new version" : "Render MP4"}
-      </button>
-      {v.status === "failed" && v.error && <p className="line-clamp-2 text-[11px] text-[#f0a3ad]/80" title={v.error}>{v.error}</p>}
-    </div>
+    <button onClick={onRender} className={`${base} bg-white/[0.06] text-paper/85 hover:bg-white/[0.1]`} title={v.status === "failed" ? "Render failed, try again" : "Render the MP4"}>
+      {v.status === "failed" ? <AlertTriangle size={14} className="text-[#f0a3ad]" /> : <Film size={14} />} {v.status === "failed" ? "Retry" : "Render"}
+    </button>
   );
 }
 
-// Two-step delete: no browser dialog, a second click confirms.
-function DeleteButton({ label, onConfirm }: { label: string; onConfirm(): Promise<void> }) {
-  const [armed, setArmed] = useState(false);
+
+// Small "more" menu: secondary and destructive actions. Destructive items ask for a second click.
+function MoreMenu({ items, compact }: { items: { label: string; onClick(): void | Promise<void>; disabled?: boolean; danger?: boolean }[]; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [armed, setArmed] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
+  useEffect(() => { if (!open) setArmed(""); }, [open]);
   return (
-    <button type="button" disabled={busy} onClick={async () => { if (!armed) return setArmed(true); setBusy(true); try { await onConfirm(); } finally { setBusy(false); setArmed(false); } }}
-      className={`flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${armed ? "bg-[#C84B5C] text-white" : "bg-white/[0.04] text-paper/55 hover:bg-white/10 hover:text-paper"}`}>
-      {busy ? <Spinner /> : <Trash2 size={14} />} {armed ? "Click again to delete" : label}
-    </button>
+    <div className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-label="More actions" aria-expanded={open}
+        className={`grid place-items-center rounded-xl bg-white/[0.06] text-paper/75 hover:bg-white/[0.1] hover:text-paper ${compact ? "size-9" : "h-10 w-10"}`}><MoreHorizontal size={16} /></button>
+      {open && <>
+        <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+        <div role="menu" className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-xl bg-panel p-1 shadow-2xl ring-1 ring-white/10">
+          {items.map((it) => (
+            <button key={it.label} role="menuitem" disabled={it.disabled || busy}
+              onClick={async () => {
+                if (it.danger && armed !== it.label) return setArmed(it.label);
+                setBusy(true); try { await it.onClick(); } finally { setBusy(false); setOpen(false); }
+              }}
+              className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm disabled:opacity-40 ${it.danger ? (armed === it.label ? "bg-[#C84B5C] text-white" : "text-[#f0a3ad] hover:bg-white/[0.06]") : "hover:bg-white/[0.06]"}`}>
+              {it.danger && <Trash2 size={14} />}{armed === it.label ? "Click again to confirm" : it.label}
+            </button>
+          ))}
+        </div>
+      </>}
+    </div>
   );
 }

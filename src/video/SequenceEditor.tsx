@@ -16,7 +16,7 @@ export function EditSequence({ video, onSaved }: { video: Video; onSaved(video: 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="soft" className="min-h-11 w-full" onClick={() => setOpen(true)}><Scissors size={15} /> Edit sequence</Button>
+      <Button variant="soft" className="min-h-9 w-full px-2 text-xs" onClick={() => setOpen(true)} title="Edit the cuts and timing"><Scissors size={14} /> Cuts</Button>
       {open && <SequenceDialog key={video.version} video={video} onClose={() => setOpen(false)} onSaved={(v, keepOpen) => { onSaved(v); if (!keepOpen) setOpen(false); }} />}
     </>
   );
