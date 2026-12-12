@@ -10,29 +10,28 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
         <a href="https://earcut.com" aria-label="Earcut home"><img src="/brand/logo.png" alt="Earcut" className="h-14 w-auto" /></a>
 
         <div className="my-auto py-12">
-          <h1 className="text-[44px] font-extrabold leading-[1.05] tracking-tight">Sign in to<br />the studio</h1>
-          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post offers to artists. They accept, Earcut makes the videos with your product in them." : "Turn your song into short videos with lyrics, beat-cut footage and hooks, ready for TikTok, Reels and Shorts."}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-paper/45">Earcut studio · sign in</p>
+          <h1 className="mt-3 text-[40px] font-extrabold leading-[1.05] tracking-tight">Sign in to<br />the studio</h1>
+          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post offers to artists. They accept, Earcut makes the videos with your product in them." : "Turn your song into short videos, cut on the beat and ready for TikTok, Reels and Shorts."}</p>
 
-          <p className="mb-2 mt-10 text-sm font-medium text-paper/80">I am</p>
-          <div role="radiogroup" aria-label="I am" className="inline-flex rounded-full bg-white/[0.06] p-1">
-            {(["artist", "brand"] as const).map((r) => (
+          <p className="mb-3 mt-10 font-mono text-[11px] uppercase tracking-[0.2em] text-paper/45">I am</p>
+          <div role="radiogroup" aria-label="I am" className="grid max-w-[400px] grid-cols-2 gap-3">
+            {([["artist", "An artist", "songs → videos"], ["brand", "A brand owner", "offers → videos"]] as const).map(([r, title, sub]) => (
               <button key={r} role="radio" aria-checked={role === r} onClick={() => setRole(r)}
-                className={`min-h-10 rounded-full px-5 text-sm font-semibold transition ${role === r ? "bg-paper text-ink" : "text-paper/70 hover:text-paper"}`}>{r === "artist" ? "an artist" : "a brand owner"}</button>
+                className={`rounded-2xl border px-4 py-3 text-left transition ${role === r ? "border-leaf bg-leaf/10" : "border-white/10 hover:border-white/25"}`}>
+                <span className="flex items-center gap-2 text-sm font-semibold"><span className={`size-2 rounded-full ${role === r ? "bg-leaf" : "border border-paper/40"}`} />{title}</span>
+                <span className="mt-1 block font-mono text-[11px] text-paper/50">{sub}</span>
+              </button>
             ))}
           </div>
-          <div className="mt-8 flex max-w-[400px] flex-col gap-3">
+
+          <div className="mt-6 flex max-w-[400px] flex-col gap-3">
             <GoogleButton onUser={onUser} role={role} />
-            <div className="flex items-center gap-3 text-xs text-paper/40"><span className="h-px flex-1 bg-white/10" />or<span className="h-px flex-1 bg-white/10" /></div>
+            <div className="flex items-center gap-3 font-mono text-[11px] text-paper/40"><span className="h-px flex-1 bg-white/10" />or<span className="h-px flex-1 bg-white/10" /></div>
             <DemoButton onUser={onUser} role={role} />
           </div>
 
-          <ol className="mt-12 space-y-4 border-t border-white/10 pt-8 text-sm text-paper/70">
-            {(role === "brand"
-              ? ["Post an offer: product, brief and budget", "Artists accept it for one of their songs", "Earcut makes the videos with your product in them"]
-              : ["Add your song or its music video", "Pick a look: Earcut finds the best part and cuts on the beat", "Edit, then post from your own account"]).map((s, i) => (
-              <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-leaf/15 text-xs font-bold text-leaf">{i + 1}</span>{s}</li>
-            ))}
-          </ol>
+          <Flow steps={role === "brand" ? ["Offer", "Artist", "Song", "Video", "#ad"] : ["Song", "Best part", "Shots", "Video", "Post"]} />
         </div>
 
         <p className="text-xs leading-relaxed text-paper/45">
@@ -86,6 +85,26 @@ function CampaignColumn({ items, dir }: { items: (typeof CAMPAIGNS)[number][]; d
           </figure>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Thin-line node chain (how Earcut works for this role).
+function Flow({ steps }: { steps: readonly string[] }) {
+  return (
+    <div className="mt-12 max-w-[400px] border-t border-white/10 pt-8" aria-label={`How it works: ${steps.join(", then ")}`}>
+      <p className="mb-5 font-mono text-[11px] uppercase tracking-[0.2em] text-paper/45">How it works</p>
+      <ol className="relative flex items-start justify-between">
+        <span className="absolute left-3 right-3 top-3 h-px bg-white/15" aria-hidden />
+        {steps.map((s, i) => (
+          <li key={s} className="relative flex w-16 flex-col items-center gap-2 text-center">
+            <span className={`grid size-6 place-items-center rounded-full border bg-panel ${i === steps.length - 1 ? "border-leaf" : "border-paper/40"}`}>
+              <span className={`size-2 rounded-full ${i === 0 || i === steps.length - 1 ? "bg-leaf" : "bg-paper/60"}`} />
+            </span>
+            <span className="font-mono text-[11px] leading-tight text-paper/65">{s}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
