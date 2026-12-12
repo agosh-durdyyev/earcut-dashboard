@@ -60,7 +60,7 @@ export function GoogleButton({ onUser, role }: { onUser: (u: User) => void; role
           onUser(d.user);
         },
       });
-      gid.renderButton(el.current, { theme: "outline", size: "large", shape: "rectangular", text: "continue_with", logo_alignment: "left", width: Math.max(200, Math.min(400, el.current.offsetWidth || 360)) });
+      gid.renderButton(el.current, { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", logo_alignment: "left", locale: "en", width: Math.max(240, Math.min(400, el.current.offsetWidth || 360)) });
     }, 100);
     return () => clearInterval(t);
   }, [onUser]);
@@ -72,27 +72,25 @@ export function GoogleButton({ onUser, role }: { onUser: (u: User) => void; role
   );
 }
 
-// Pitch demo: one-click sign-in as a fictional artist or brand.
-export function DemoButtons({ onUser }: { onUser: (u: User) => void }) {
-  const [busy, setBusy] = useState("");
+// Pitch demo: one-click sign-in to the demo account for the chosen role.
+export function DemoButton({ onUser, role }: { onUser: (u: User) => void; role: Role }) {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function go(role: "artist" | "brand") {
-    setBusy(role); setError("");
+  async function go() {
+    setBusy(true); setError("");
     const r = await fetch(`${API}/auth/demo`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role }) });
     const d = await r.json().catch(() => ({}));
-    setBusy("");
+    setBusy(false);
     if (!r.ok) return setError(d.error ?? "Demo sign-in failed");
     try { localStorage.setItem(KEY, d.token); localStorage.setItem("earcut.onboarded", "1"); } catch { /* ignore */ }
     onUser(d.user);
   }
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-xs text-paper/50">Or try the demo:</p>
-      <div className="flex flex-wrap gap-2">
-        <button onClick={() => go("artist")} disabled={!!busy} className="min-h-11 rounded-xl bg-white/[0.07] px-4 text-sm font-semibold hover:bg-white/[0.12] disabled:opacity-50">{busy === "artist" ? "…" : "I'm an artist"}</button>
-        <button onClick={() => go("brand")} disabled={!!busy} className="min-h-11 rounded-xl bg-white/[0.07] px-4 text-sm font-semibold hover:bg-white/[0.12] disabled:opacity-50">{busy === "brand" ? "…" : "I'm a brand"}</button>
-      </div>
-      {error && <p className="text-sm text-[#f0a3ad]">{error}</p>}
+    <div className="w-full max-w-[400px]">
+      <button onClick={go} disabled={busy} className="min-h-11 w-full rounded-full border border-white/15 px-5 text-sm font-semibold text-paper/85 transition hover:border-white/30 hover:text-paper disabled:opacity-50">
+        {busy ? "Opening the demo…" : role === "brand" ? "Try the demo as a brand owner" : "Try the demo as an artist"}
+      </button>
+      {error && <p className="mt-2 text-sm text-[#f0a3ad]">{error}</p>}
     </div>
   );
 }
