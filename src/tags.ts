@@ -48,13 +48,19 @@ function id3v1(b: Uint8Array): { title?: string; artist?: string } {
 
 // "Artist - Title", "Artist – Title", "artist_title", "01 Artist - Title (Official Audio)"
 export function fromFilename(name: string): { title?: string; artist?: string } {
-  let base = name.replace(/\.[^.]+$/, "").replace(/\s*[([](official|lyric|audio|video|visualizer|hq|prod)[^)\]]*[)\]]/gi, "").replace(/^\d{1,2}[\s._-]+/, "").trim();
+  const raw = name.replace(/\.[^.]+$/, "");
+  const tag = /\s*[([](official|lyric|audio|video|visualizer|hq|prod|4k)[^)\]]*[)\]]/gi;
+  // YouTube downloads look like "Title (Official Video) - Channel - Channel": the tag sits right after the title.
+  const titleFirst = /^[^-–—]+[([](official|lyric|audio|video|visualizer|4k)[^)\]]*[)\]]\s*[-–—]/i.test(raw);
+  let base = raw.replace(tag, "").replace(/^\d{1,2}[\s._-]+/, "").trim();
+  const parts = [...new Set(base.split(/\s+[-–—]\s+/).map((x) => x.trim()).filter(Boolean))];
+  if (parts.length >= 2) base = titleFirst ? `${parts.slice(1).join(" - ")} - ${parts[0]}` : parts.join(" - ");
   const pretty = (s: string) => {
     s = s.trim();
     if (/\s/.test(s)) return s;
     return s.replace(/[-.]+/g, " ").replace(/\b\p{L}/gu, (c) => c.toUpperCase()); // neon-harbor -> Neon Harbor
   };
-  const m = base.match(/^(.+?)\s+[-–—]\s+(.+)$/) ?? (!/\s/.test(base) ? base.match(/^([^_]+)_([^_]+)$/) : null);
+  const m = (titleFirst ? base.match(/^(.+)\s+[-–—]\s+(.+?)$/) : null) ?? base.match(/^(.+?)\s+[-–—]\s+(.+)$/) ?? (!/\s/.test(base) ? base.match(/^([^_]+)_([^_]+)$/) : null);
   if (m) return { artist: pretty(m[1]), title: pretty(m[2]) };
   base = pretty(base.replace(/_/g, " "));
   return { title: base || undefined };
