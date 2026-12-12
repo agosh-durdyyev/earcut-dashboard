@@ -60,7 +60,7 @@ export function GoogleButton({ onUser, role }: { onUser: (u: User) => void; role
           onUser(d.user);
         },
       });
-      gid.renderButton(el.current, { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", logo_alignment: "left", locale: "en", width: Math.max(240, Math.min(400, el.current.offsetWidth || 360)) });
+      gid.renderButton(el.current, { theme: "outline", size: "large", shape: "pill", text: "continue_with", logo_alignment: "left", locale: "en", width: Math.max(240, Math.min(400, el.current.offsetWidth || 360)) });
     }, 100);
     return () => clearInterval(t);
   }, [onUser]);
