@@ -1,7 +1,9 @@
-import { NavLink, Navigate, Route, Routes, useLocation } from "react-router";
-import { CalendarDays, Clapperboard, Film, LogOut, MessageSquareText, Music2, Palette } from "lucide-react";
+import { useState } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Check, CalendarDays, Clapperboard, Film, LogOut, MessageSquareText, Music2, Palette } from "lucide-react";
 import type { User } from "./auth";
-import { StudioProvider } from "./store";
+import { StudioProvider, useStudio } from "./store";
+import { MakeVideos } from "./views/MakeVideos";
 import CalendarView from "./views/Calendar";
 import AgentView from "./views/Agent";
 import SongsView from "./views/Songs";
@@ -44,8 +46,8 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
         </nav>
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel">
           <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] px-4 sm:h-16 sm:px-6">
-            <h1 className="text-xl font-bold">{title}</h1>
-            <span className="truncate text-sm text-paper/60">{user.name ?? user.email}</span>
+            <h1 className="sr-only">{title}</h1>
+            <Steps />
           </header>
           <main className="min-h-0 flex-1">
             <Routes>
@@ -62,5 +64,38 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
         </div>
       </div>
     </StudioProvider>
+  );
+}
+
+// The same four steps as the landing page, always visible: where you are and what comes next.
+function Steps() {
+  const { pathname } = useLocation();
+  const go = useNavigate();
+  const { songs, plans, songId } = useStudio();
+  const [making, setMaking] = useState(false);
+  const at = pathname.split("/")[1];
+  const steps = [
+    { n: 1, label: "Add your song", done: songs.length > 0, active: at === "songs", onClick: () => go("/songs") },
+    { n: 2, label: "Pick a look", done: plans.length > 0, active: false, onClick: () => (songs.length ? setMaking(true) : go("/songs")) },
+    { n: 3, label: "Get videos", done: false, active: at === "videos", onClick: () => go("/videos") },
+    { n: 4, label: "Edit and post", done: false, active: at === "calendar", onClick: () => go("/calendar") },
+  ];
+  const next = steps.find((s) => !s.done);
+  return (
+    <>
+      <ol className="flex min-w-0 items-center gap-1 overflow-x-auto text-sm">
+        {steps.map((s, i) => (
+          <li key={s.n} className="flex shrink-0 items-center gap-1">
+            {i > 0 && <span className="h-px w-3 bg-white/15 sm:w-6" aria-hidden />}
+            <button onClick={s.onClick} aria-current={s.active ? "step" : undefined}
+              className={`flex min-h-9 items-center gap-2 rounded-full px-2.5 transition sm:px-3 ${s.active ? "bg-paper text-ink" : s === next ? "bg-leaf/20 text-leaf ring-1 ring-leaf/50" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
+              <span className={`grid size-5 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-leaf text-ink" : s.active ? "bg-ink text-paper" : "bg-white/10"}`}>{s.done ? <Check size={12} strokeWidth={3} /> : s.n}</span>
+              <span className="hidden md:inline">{s.label}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {making && <MakeVideos songId={songId} onClose={() => setMaking(false)} />}
+    </>
   );
 }

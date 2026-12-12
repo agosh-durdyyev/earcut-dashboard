@@ -101,15 +101,15 @@ export default function BrandView() {
                 <span className="truncate font-mono">{draft.palette[index]}</span>
               </label>)}
             </div>
-            <label className="block space-y-1.5"><span className="text-sm text-paper/75">Typography direction</span>
+            <label className="block space-y-1.5"><span className="text-sm text-paper/75">Fonts</span>
               <input className={FIELD} value={draft.typography} maxLength={180} onChange={(e) => update("typography", e.target.value)} />
             </label>
-            <label className="block space-y-1.5"><span className="text-sm text-paper/75">Identity notes</span>
+            <label className="block space-y-1.5"><span className="text-sm text-paper/75">About the artist</span>
               <textarea className={FIELD} rows={2} value={draft.notes} maxLength={400} onChange={(e) => update("notes", e.target.value)} />
             </label>
           </div>
           <label className="block min-w-0 space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5 lg:col-span-2">
-            <span className="text-sm text-paper/75">Caption voice</span>
+            <span className="text-sm text-paper/75">How your posts sound</span><span className="block text-xs text-paper/45">e.g. warm, Romanian, talks to fans as “tu”, few emojis</span>
             <textarea className={FIELD} rows={3} value={draft.tone} required maxLength={400} onChange={(e) => update("tone", e.target.value)} />
           </label>
         </fieldset>
@@ -120,7 +120,6 @@ export default function BrandView() {
           </Button>
           <span role="status" className="text-sm text-leaf">{message}</span>
         </div>
-        <p className="text-sm text-paper/65">New release plans use the saved caption voice for the matching artist. Sync existing videos with their plan to apply the palette.</p>
       </form>
     </div>
   );
