@@ -32,7 +32,7 @@ export type VideoSpec = {
   credits?: { author: string; page: string }[];
   label: "ai_assisted";
   market?: string;
-  source?: { hook: string; caption: string; template: string; look?: string }; // the post (and look) this was built from; a change triggers a new version
+  source?: { hook: string; caption: string; template: string; look?: string; visuals?: string }; // the post (and look) this was built from; a change triggers a new version
 };
 export type SpecLook = {
   vibe: string;

@@ -47,13 +47,14 @@ export type Market = { name: string; language: string; tz: string };
 export type SongSummary = { songId: string; title: string | null; artist: string | null; durationSec: number; bpm: number; hook?: { start: number; end: number }; hasVideo?: boolean; createdAt: string };
 export type Song = { songId: string; title?: string; artist?: string; durationSec: number; bpm: number; beats: number[]; bars: number[]; hook: { start: number; end: number; score: number }; lyrics: { t: number; end: number; text: string }[]; peaks: number[]; lrc?: string; lyricsFrom?: "lrclib" | "transcribed" | "description" | "user" };
 export type PostStatus = "draft" | "approved" | "scheduled" | "posted";
-export type Post = { day: number; time: string; template: string; hook: string; angle: string; caption: string; goal: string; status: PostStatus };
+export type Post = { day: number; time: string; template: string; hook: string; angle: string; caption: string; goal: string; status: PostStatus; removed?: boolean };
 export type MarketPlan = { market: string; name: string; language: string; tz: string; localNote: string; posts: Post[] };
 export type Brief = { vibe: string; font: string; lyricStyle: string; grade: string; pace: string; background: "footage" | "clips" | "gradient"; caption?: string; aiLabel?: boolean; footageNotes?: string };
 export type Direction = { id: string; vibe: string; font: string; lyricStyle: string; grade: string; pace: string; transition: string; textCase: string; caption?: string; vignette: number; background: "footage" | "clips" | "gradient"; shots: { concept: string; query: string }[]; rationale: string };
 export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[]; brief?: Brief; direction?: Direction };
 export type PlanSummary = { planId: string; songId?: string; song: { artist: string; title: string }; markets: string[]; releaseDate?: string; createdAt: string };
-export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string; facts?: string };
+export type ArtistDetails = Partial<Record<"genre" | "bio" | "spotifyUrl" | "pressKitUrl" | "socialLinks" | "audience" | "contentThemes" | "avoid" | "campaignTrack" | "campaignGoal" | "campaignLink", string>>;
+export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string; facts?: string; details?: ArtistDetails };
 
 export const TEMPLATE_LABEL: Record<string, string> = { pov_text: "POV text", reply_to_fan: "Reply to fan", green_screen: "Green screen", lyric_react: "Lyric react" };
 export const MARKET_COLOR: Record<string, string> = {

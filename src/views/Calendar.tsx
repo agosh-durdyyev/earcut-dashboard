@@ -1,5 +1,5 @@
 import { cleanTitle } from "../video/EarcutVideo";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarDays, Check, Clapperboard, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
 import { api, MARKET_COLOR, TEMPLATE_LABEL, type Plan, type Post, type PostStatus, type Video } from "../api";
@@ -22,231 +22,305 @@ function realDate(release: string | undefined, d: number) {
 }
 
 export default function CalendarView() {
-  const { plans, songs, planId, setPlanId, refresh, loaded } = useStudio();
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [view, setView] = useState<"week" | "list">("week");
-  const [status, setStatus] = useState<PostStatus | "all">("all");
-  const [hidden, setHidden] = useState<string[]>([]);
-  const [open, setOpen] = useState<Item | null>(null);
+  const { plans, songs, planId, loaded } = useStudio();
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState("");
+  const [view, setView] = useState<"grid" | "list">("grid");
   const navigate = useNavigate();
-
-  useEffect(() => {
-    setPlan(null); setError("");
-    if (planId) api<Plan>(`/plan/${planId}`).then(setPlan).catch((e) => setError(e.message));
-  }, [planId]);
-
-  const items = useMemo<Item[]>(() => (plan?.markets ?? []).flatMap((m) => m.posts.map((p, index) => ({ ...p, market: m.market, index })))
-    .filter((p) => !hidden.includes(p.market) && (status === "all" || p.status === status))
-    .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time)), [plan, hidden, status]);
-
-  async function patchPost(it: Item, patch: Partial<Post>) {
-    const prev = plan;
-    if (plan) setPlan({ ...plan, markets: plan.markets.map((m) => m.market !== it.market ? m : { ...m, posts: m.posts.map((p, i) => (i === it.index ? { ...p, ...patch } : p)) }) });
-    try { setPlan(await api<Plan>(`/plan/${plan!.planId}/posts`, { method: "PATCH", body: JSON.stringify({ market: it.market, index: it.index, ...patch }) })); }
-    catch (e) { setPlan(prev); setError((e as Error).message); }
-  }
-  async function setRelease(date: string) {
-    try { setPlan(await api<Plan>(`/plan/${plan!.planId}`, { method: "PATCH", body: JSON.stringify({ releaseDate: date || null }) })); refresh(); }
-    catch (e) { setError((e as Error).message); }
-  }
+  const selected = plans.find((p) => p.planId === planId) ?? plans[0];
 
   if (!loaded) return <div className="grid h-full place-items-center text-paper/50"><Spinner /></div>;
-  if (!plans.length)
-    return (
-      <>
-        <Empty icon={<CalendarDays />} title="Nothing scheduled yet" text={songs.length ? "Make videos for a song and they show up here, ready to schedule." : "Add a song first."}
-          action={songs.length ? <Button onClick={() => setCreating(true)}><Plus size={16} /> Make videos</Button> : <Button onClick={() => navigate("/songs")}>Upload a song</Button>} />
-        {creating && <MakeVideos onClose={() => setCreating(false)} />}
-      </>
-    );
-
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, (plan?.markets ?? []).reduce((n, m) => n + m.posts.filter((p) => p.status === s).length, 0)]));
 
   return (
-    <div className="flex h-full min-h-0">
-      {/* Left column: plan + markets, like a channel list */}
-      <aside className="flex w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-white/[0.07] p-5">
-        <div>
-          <p className="mb-2 text-xs font-medium text-paper/50">Plan</p>
-          <Select label="Plan" value={planId ?? ""} onChange={setPlanId} className="w-full">
-            {plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
-          </Select>
-          <Button variant="soft" className="mt-2 w-full" onClick={() => setCreating(true)}><Plus size={16} /> Make videos</Button>
-        </div>
-        {plan && (
-          <>
-            <label className="block">
-              <span className="mb-2 block text-xs font-medium text-paper/50">When does it come out?</span>
-              <input type="date" value={plan.releaseDate ?? ""} onChange={(e) => setRelease(e.target.value)}
-                className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base text-paper [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-leaf" />
-            </label>
+    <>
+      {selected ? <ReleaseCalendar key={selected.planId} planId={selected.planId} view={view} onView={setView} onCreate={() => setCreating(true)} />
+        : <Empty icon={<CalendarDays />} title="Nothing scheduled yet" text={songs.length ? "Make videos for a song to start a release calendar." : "Add a song first."}
+          action={songs.length ? <Button onClick={() => setCreating(true)}><Plus size={16} /> Make videos</Button> : <Button onClick={() => navigate("/songs")}>Upload a song</Button>} />}
+      {creating && <MakeVideos onClose={() => setCreating(false)} />}
+    </>
+  );
+}
+
+const itemKey = ({ market, index }: Pick<Item, "market" | "index">) => `${market}-${index}`;
+const TOGGLE = "rounded-lg px-2.5 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-leaf";
+const ACTIVE = "bg-paper font-semibold text-ink";
+const INACTIVE = "text-paper/70 hover:bg-white/[0.07] hover:text-paper";
+
+function ReleaseCalendar({ planId, view, onView, onCreate }: { planId: string; view: "grid" | "list"; onView(view: "grid" | "list"): void; onCreate(): void }) {
+  const { plans, setPlanId, refresh } = useStudio();
+  const navigate = useNavigate();
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [status, setStatus] = useState<PostStatus | "all">("all");
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [open, setOpen] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const trigger = useRef<HTMLElement | null>(null);
+  const mutating = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    api<Plan>(`/plan/${planId}`).then((data) => {
+      if (active) setPlan(data);
+    }).catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [planId, attempt]);
+
+  const allItems = (plan?.markets ?? []).flatMap((market) => market.posts.map((post, index) => ({ ...post, market: market.market, index })));
+  const visible = allItems.filter((post) => !hidden.includes(post.market));
+  const items = visible.filter((post) => status === "all" || post.status === status)
+    .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+  const selected = allItems.find((post) => itemKey(post) === open);
+  const release = plan?.releaseDate;
+
+  async function save(path: string, patch: unknown) {
+    if (mutating.current) return false;
+    mutating.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      setPlan(await api<Plan>(path, { method: "PATCH", body: JSON.stringify(patch) }));
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    } finally {
+      mutating.current = false;
+      setSaving(false);
+    }
+  }
+
+  function patchPost(item: Item, patch: Partial<Post>) {
+    return save(`/plan/${planId}/posts`, { market: item.market, index: item.index, ...patch });
+  }
+
+  function openPost(item: Item) {
+    trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(itemKey(item));
+  }
+
+  function closePost() {
+    setOpen(undefined);
+    setError("");
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
+
+  return (
+    <div className="flex h-full min-h-0 overflow-hidden">
+      <section className={`@container/calendar min-w-0 flex-1 flex-col ${selected ? "hidden lg:flex" : "flex"}`}>
+        <header className="shrink-0 space-y-3 border-b border-white/[0.07] p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="mb-2 text-xs font-medium text-paper/50">Languages</p>
-              <div className="flex flex-col gap-1">
+              <h2 className="text-lg font-bold">Release calendar</h2>
+              <p className="text-xs text-paper/60">{release ? `Release on ${realDate(release, 0)}` : "Add a release date to see calendar dates."}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button variant="soft" onClick={onCreate}><Plus size={16} /> Make videos</Button>
+              <Button variant="ghost" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+            <label className="min-w-32 flex-1 @min-[38rem]/calendar:max-w-80">
+              <span className="mb-1 block text-xs font-medium text-paper/65">Plan</span>
+              <Select label="Plan" value={planId} onChange={(id) => !mutating.current && setPlanId(id)} className="w-full">
+                {plans.map((p) => <option key={p.planId} value={p.planId}>{cleanTitle(p.song.title, p.song.artist).title} · {p.song.artist}{p.markets.length ? ` (${p.markets.join(", ")})` : ""}</option>)}
+              </Select>
+            </label>
+            {plan && <label className="min-w-32">
+              <span className="mb-1 block text-xs font-medium text-paper/65">Release date</span>
+              <input type="date" value={release ?? ""} disabled={saving} onChange={async (e) => {
+                if (await save(`/plan/${planId}`, { releaseDate: e.target.value || null })) void refresh();
+              }} className="min-h-11 w-full rounded-xl border border-white/15 bg-ink px-3 text-sm text-paper [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-leaf" />
+            </label>}
+            {plan && plan.markets.length > 1 && <div className="min-w-0">
+              <p className="mb-1 text-xs font-medium text-paper/65">Languages</p>
+              <div role="group" aria-label="Filter by language" className="flex flex-wrap gap-1">
                 {plan.markets.map((m) => {
                   const on = !hidden.includes(m.market);
-                  return (
-                    <button key={m.market} onClick={() => setHidden(on ? [...hidden, m.market] : hidden.filter((x) => x !== m.market))}
-                      className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-left text-sm transition ${on ? "bg-white/[0.05]" : "opacity-40"}`}>
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: MARKET_COLOR[m.market] }} />
-                      <span className="flex-1">{m.name}</span><span className="text-xs text-paper/40">{m.posts.length}</span>
-                    </button>
-                  );
+                  return <button key={m.market} aria-pressed={on} onClick={() => setHidden((current) => on ? [...current, m.market] : current.filter((x) => x !== m.market))}
+                    className={`${TOGGLE} min-h-11 border border-white/10 ${on ? "bg-white/10 text-paper" : INACTIVE}`}><MarketBadge code={m.market} small /> {m.name}</button>;
                 })}
               </div>
-            </div>
-          </>
-        )}
-      </aside>
-
-      {/* Main: toolbar + week grid or list */}
-      <section className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.07] px-5 py-3">
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{plan ? `${cleanTitle(plan.song.title, plan.song.artist).title} · ${plan.song.artist}` : "Loading…"}</p>
-            <p className="text-xs text-paper/50">{plan?.releaseDate ? `Releases ${realDate(plan.releaseDate, 0)}` : "Pick the release date on the left to see real dates"}</p>
+            </div>}
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl bg-ink p-1 text-sm">
-              {(["all", ...STATUSES] as const).map((s) => (
-                <button key={s} onClick={() => setStatus(s)} className={`min-h-8 rounded-lg px-3 capitalize ${status === s ? "bg-paper font-semibold text-ink" : "text-paper/60 hover:text-paper"}`}>
-                  {s}{s !== "all" && plan ? <span className="ml-1 opacity-60">{counts[s]}</span> : null}
-                </button>
-              ))}
-            </div>
-            <div className="flex rounded-xl bg-ink p-1">
-              <button aria-label="Week view" onClick={() => setView("week")} className={`grid h-8 w-9 place-items-center rounded-lg ${view === "week" ? "bg-paper text-ink" : "text-paper/60"}`}><LayoutGrid size={16} /></button>
-              <button aria-label="List view" onClick={() => setView("list")} className={`grid h-8 w-9 place-items-center rounded-lg ${view === "list" ? "bg-paper text-ink" : "text-paper/60"}`}><List size={16} /></button>
-            </div>
-            <Button variant="soft" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
+        </header>
+        {plan && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-4">
+          <div role="group" aria-label="Filter by status" className="flex max-w-full flex-wrap gap-0.5 rounded-xl bg-ink p-1">
+            {(["all", ...STATUSES] as const).map((s) => <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s}
+              className={`${TOGGLE} capitalize ${status === s ? ACTIVE : INACTIVE}`}>
+              {s} <span className="opacity-65">{s === "all" ? visible.length : visible.filter((post) => post.status === s).length}</span>
+            </button>)}
           </div>
-        </div>
-        {error && <p className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
-        {!plan ? <div className="grid flex-1 place-items-center text-paper/50"><Spinner /></div>
-          : view === "week" ? <Week items={items} release={plan.releaseDate} onOpen={setOpen} onMove={(it, day) => patchPost(it, { day })} />
-          : <ListView items={items} release={plan.releaseDate} onOpen={setOpen} />}
+          <div role="group" aria-label="Calendar layout" className="flex gap-0.5 rounded-xl bg-ink p-1">
+            <button onClick={() => onView("grid")} aria-pressed={view === "grid"} className={`${TOGGLE} flex items-center gap-1.5 ${view === "grid" ? ACTIVE : INACTIVE}`}><LayoutGrid size={14} /> Grid</button>
+            <button onClick={() => onView("list")} aria-pressed={view === "list"} className={`${TOGGLE} flex items-center gap-1.5 ${view === "list" ? ACTIVE : INACTIVE}`}><List size={14} /> List</button>
+          </div>
+        </div>}
+        {error && !selected && <div role="alert" className="mx-3 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">
+          {error}{!plan && <Button variant="soft" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Retry</Button>}
+        </div>}
+        {!plan ? !error && <div role="status" className="grid flex-1 place-items-center text-paper/50"><span className="sr-only">Loading the release plan</span><Spinner /></div>
+          : view === "grid" ? <Week items={items} release={release} selected={open} onOpen={openPost} onMove={(item, day) => void patchPost(item, { day })} saving={saving} />
+          : <ListView items={items} release={release} selected={open} onOpen={openPost} />}
       </section>
-
-      {open && plan && <Editor key={`${open.market}-${open.index}`} item={plan.markets.find((m) => m.market === open.market)!.posts[open.index] && { ...plan.markets.find((m) => m.market === open.market)!.posts[open.index], market: open.market, index: open.index }}
-        release={plan.releaseDate} planId={plan.planId} onClose={() => setOpen(null)} onSave={(patch) => patchPost(open, patch)} />}
-      {creating && <MakeVideos onClose={() => setCreating(false)} />}
+      {selected && <Editor key={itemKey(selected)} item={selected} release={release} planId={planId} onClose={closePost}
+        onSave={(patch) => patchPost(selected, patch)} saving={saving} error={error} />}
     </div>
   );
 }
 
-function PostCard({ it, onOpen, draggable }: { it: Item; onOpen(it: Item): void; draggable?: boolean }) {
+function PostCard({ it, selected, onOpen, onDragStart, onDragEnd }: { it: Item; selected: boolean; onOpen(it: Item): void; onDragStart?: React.DragEventHandler<HTMLButtonElement>; onDragEnd?(): void }) {
   return (
-    <button draggable={draggable} onDragStart={(e) => e.dataTransfer.setData("text/plain", JSON.stringify({ market: it.market, index: it.index }))} onClick={() => onOpen(it)}
-      className="w-full rounded-xl border border-white/[0.08] bg-ink p-3 text-left transition hover:border-white/25 focus-visible:outline-2 focus-visible:outline-leaf" style={{ borderLeft: `3px solid ${MARKET_COLOR[it.market]}` }}>
-      <div className="mb-1.5 flex min-w-0 items-center gap-2 text-[11px] text-paper/50">
+    <button draggable={!!onDragStart} onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={() => onOpen(it)} aria-pressed={selected}
+      className={`w-full rounded-xl border bg-ink p-3 text-left transition hover:border-white/30 focus-visible:outline-2 focus-visible:outline-leaf ${selected ? "border-leaf/70" : "border-white/10"}`}
+      style={{ borderLeft: `3px solid ${MARKET_COLOR[it.market] ?? "#9AA3AE"}` }}>
+      <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-paper/65">
         <MarketBadge code={it.market} small /><span>{it.time}</span>
-        <span title={it.status} aria-label={it.status} className={`ml-auto h-2 w-2 shrink-0 rounded-full ${STATUS_STYLE[it.status]}`} />
-      </div>
-      <p className="line-clamp-4 text-[13px] font-semibold leading-snug">{it.hook}</p>
-      <p className="mt-1.5 truncate text-[11px] text-paper/45">{TEMPLATE_LABEL[it.template] ?? it.template}</p>
+        <span className="ml-auto flex items-center gap-1.5 capitalize"><span className={`size-1.5 rounded-full ${STATUS_STYLE[it.status]}`} />{it.status}</span>
+      </span>
+      <span className="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{it.hook}</span>
+      <span className="mt-1.5 block truncate text-xs text-paper/55">{TEMPLATE_LABEL[it.template] ?? it.template}</span>
     </button>
   );
 }
 
-function Week({ items, release, onOpen, onMove }: { items: Item[]; release?: string; onOpen(it: Item): void; onMove(it: Item, day: number): void }) {
+function Week({ items, release, selected, onOpen, onMove, saving }: { items: Item[]; release?: string; selected?: string; onOpen(it: Item): void; onMove(it: Item, day: number): void; saving: boolean }) {
+  const [dragged, setDragged] = useState<Item | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const days = [...new Set([...DAYS, ...items.map((item) => item.day)])].sort((a, b) => a - b);
+  function endDrag() { setOver(null); setDragged(null); }
+
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <div className="grid grid-cols-[repeat(10,minmax(150px,1fr))] gap-2 p-4">
-        {DAYS.map((d) => (
-          <div key={d} onDragOver={(e) => { e.preventDefault(); setOver(d); }} onDragLeave={() => setOver(null)}
-            onDrop={(e) => { e.preventDefault(); setOver(null); const k = JSON.parse(e.dataTransfer.getData("text/plain")); const it = items.find((x) => x.market === k.market && x.index === k.index); if (it && it.day !== d) onMove(it, d); }}
-            className={`flex min-h-[60vh] flex-col gap-2 rounded-2xl p-2 transition ${d === 0 ? "bg-leaf/[0.08] ring-1 ring-leaf/30" : "bg-white/[0.025]"} ${over === d ? "ring-2 ring-leaf" : ""}`}>
-            <div className="px-1 pb-1 pt-0.5">
-              <p className={`text-sm font-bold ${d === 0 ? "text-leaf" : ""}`}>{dayLabel(d)}</p>
-              <p className="text-[11px] text-paper/45">{realDate(release, d) || (d < 0 ? "Build up" : d === 0 ? "Out now" : "Keep it going")}</p>
-            </div>
-            {items.filter((it) => it.day === d).map((it) => <PostCard key={`${it.market}-${it.index}`} it={it} onOpen={onOpen} draggable />)}
-          </div>
-        ))}
+    <>
+      <p className="shrink-0 px-3 pt-2 text-xs text-paper/55 sm:px-4">{items.length ? "Open a post to preview or reschedule it. You can also drag it to another day." : "No posts match these filters."}</p>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="grid min-h-full gap-2.5 p-3 sm:p-4 @min-[18rem]/calendar:grid-cols-2 @min-[33rem]/calendar:grid-cols-3 @min-[48rem]/calendar:grid-cols-5">
+          {days.map((day) => {
+            const date = realDate(release, day);
+            const posts = items.filter((it) => it.day === day);
+            const target = !saving && !!dragged && DAYS.includes(day);
+            return <div key={day} onDragOver={target ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOver(day); } : undefined}
+              onDragLeave={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setOver(null); }}
+              onDrop={target ? (e) => { e.preventDefault(); endDrag(); if (dragged.day !== day) onMove(dragged, day); } : undefined}
+              className={`min-h-36 min-w-0 space-y-2 rounded-2xl border p-2.5 ${over === day ? "border-leaf bg-leaf/15" : day === 0 ? "border-leaf/40 bg-leaf/[0.08]" : "border-white/[0.06] bg-white/[0.025]"}`}>
+              <header className="px-0.5">
+                <h3 className={`text-sm font-bold ${day === 0 ? "text-leaf" : ""}`}>{date || dayLabel(day)}</h3>
+                {date && <p className="text-xs text-paper/55">{dayLabel(day)}</p>}
+              </header>
+              {posts.length ? posts.map((it) => <PostCard key={itemKey(it)} it={it} onOpen={onOpen} selected={itemKey(it) === selected}
+                onDragStart={saving ? undefined : (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.hook); setDragged(it); }} onDragEnd={endDrag} />)
+                : <p className="px-0.5 text-xs text-paper/45">No posts</p>}
+            </div>;
+          })}
+        </div>
       </div>
-      <p className="px-5 pb-4 text-xs text-paper/40">Drag a post to move it. Click it to watch the video.</p>
-    </div>
+    </>
   );
 }
 
-function ListView({ items, release, onOpen }: { items: Item[]; release?: string; onOpen(it: Item): void }) {
-  if (!items.length) return <p className="p-8 text-sm text-paper/50">No posts match this filter.</p>;
+function ListView({ items, release, selected, onOpen }: { items: Item[]; release?: string; selected?: string; onOpen(it: Item): void }) {
+  if (!items.length) return <p className="p-4 text-sm text-paper/60">No posts match these filters.</p>;
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-4">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs text-paper/45"><tr><th className="p-2 font-medium">When</th><th className="p-2 font-medium">Market</th><th className="p-2 font-medium">Template</th><th className="p-2 font-medium">Hook</th><th className="p-2 font-medium">Status</th></tr></thead>
-        <tbody>
-          {items.map((it) => (
-            <tr key={`${it.market}-${it.index}`} onClick={() => onOpen(it)} className="cursor-pointer border-t border-white/[0.06] hover:bg-white/[0.03]">
-              <td className="whitespace-nowrap p-2">{dayLabel(it.day)} · {it.time}<div className="text-xs text-paper/40">{realDate(release, it.day)}</div></td>
-              <td className="p-2"><MarketBadge code={it.market} /></td>
-              <td className="whitespace-nowrap p-2 text-paper/70">{TEMPLATE_LABEL[it.template] ?? it.template}</td>
-              <td className="p-2 font-medium">{it.hook}<div className="text-xs font-normal text-paper/45">{it.caption}</div></td>
-              <td className="p-2"><span className="inline-flex items-center gap-2 capitalize"><span className={`h-2 w-2 rounded-full ${STATUS_STYLE[it.status]}`} />{it.status}</span></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
+      {[...new Set(items.map((item) => item.day))].map((day) => (
+        <section key={day}>
+          <h3 className={`mb-2 text-sm font-semibold ${day === 0 ? "text-leaf" : "text-paper/75"}`}>{realDate(release, day) ? `${realDate(release, day)} · ` : ""}{dayLabel(day)}</h3>
+          <div className="grid gap-2 @min-[30rem]/calendar:grid-cols-2 @min-[48rem]/calendar:grid-cols-3">
+            {items.filter((it) => it.day === day).map((it) => <PostCard key={itemKey(it)} it={it} onOpen={onOpen} selected={itemKey(it) === selected} />)}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
 
-function Editor({ item, release, planId, onClose, onSave }: { item: Item; release?: string; planId: string; onClose(): void; onSave(p: Partial<Post>): void }) {
+function Editor({ item, release, planId, onClose, onSave, saving, error }: { item: Item; release?: string; planId: string; onClose(): void; onSave(p: Partial<Post>): Promise<boolean>; saving: boolean; error: string }) {
+  const { markets } = useStudio();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [video, setVideo] = useState<Video | null>(null);
   const [loadingVideo, setLoadingVideo] = useState(false);
   const [videoError, setVideoError] = useState("");
-  async function preview() {
-    setLoadingVideo(true); setVideoError("");
-    try { setVideo(await api<Video>("/videos", { method: "POST", body: JSON.stringify({ planId, market: item.market, index: item.index }) })); }
-    catch (e) { setVideoError((e as Error).message); }
-    setLoadingVideo(false);
-  }
   const [hook, setHook] = useState(item.hook);
   const [caption, setCaption] = useState(item.caption);
   const [time, setTime] = useState(item.time);
   const [day, setDay] = useState(item.day);
-  const dirty = hook !== item.hook || caption !== item.caption || time !== item.time || day !== item.day;
+  const [status, setStatus] = useState(item.status);
+  const days = DAYS.includes(item.day) ? DAYS : [...DAYS, item.day].sort((a, b) => a - b);
+  const dirty = hook.trim() !== item.hook || caption.trim() !== item.caption || time !== item.time || day !== item.day || status !== item.status;
+  const field = "w-full rounded-xl border border-white/10 bg-ink px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-leaf";
+  useEffect(() => { heading.current?.focus(); }, []);
+
+  async function preview() {
+    setLoadingVideo(true); setVideoError("");
+    try { setVideo(await api<Video>("/videos", { method: "POST", body: JSON.stringify({ planId, market: item.market, index: item.index }) })); }
+    catch (e) { setVideoError((e as Error).message); }
+    finally { setLoadingVideo(false); }
+  }
+
+  async function submit() {
+    if (!dirty || !hook.trim() || !time || saving) return;
+    const textChanged = hook.trim() !== item.hook || caption.trim() !== item.caption;
+    const patch: Partial<Post> = {};
+    if (hook.trim() !== item.hook) patch.hook = hook.trim();
+    if (caption.trim() !== item.caption) patch.caption = caption.trim();
+    if (time !== item.time) patch.time = time;
+    if (day !== item.day) patch.day = day;
+    if (status !== item.status) patch.status = status;
+    if (await onSave(patch) && textChanged) setVideo(null);
+  }
+
   return (
-    <aside className="flex w-[380px] shrink-0 flex-col border-l border-white/[0.07] bg-panel">
-      <div className="flex items-center gap-2 border-b border-white/[0.07] px-5 py-4">
-        <MarketBadge code={item.market} /><span className="text-sm text-paper/60">{TEMPLATE_LABEL[item.template]} · post {item.index + 1}</span>
-        <button onClick={onClose} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button>
-      </div>
-      <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        {video ? <div className="mx-auto w-56 space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
-          : <Button variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
-        {videoError && <p className="text-sm text-[#f0a3ad]">{videoError}</p>}
-        <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Hook (first on-screen line)</span>
-          <textarea value={hook} onChange={(e) => setHook(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-leaf" /></label>
-        <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Caption</span>
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base focus-visible:outline-2 focus-visible:outline-leaf" /></label>
-        <div className="grid grid-cols-2 gap-3">
-          <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Day</span>
-            <Select label="Day" value={String(day)} onChange={(value) => setDay(Number(value))} className="w-full">
-              {DAYS.map((d) => <option key={d} value={d}>{dayLabel(d)}{release ? ` · ${realDate(release, d)}` : ""}</option>)}
-            </Select></label>
-          <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Local time</span>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base [color-scheme:dark]" /></label>
+    <aside aria-labelledby="calendar-post-heading" className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel lg:w-[23rem] lg:flex-none lg:border-l lg:border-white/[0.07]"
+      onKeyDown={(e) => { if (e.key === "Escape" && e.target instanceof Element && !e.target.closest("dialog")) onClose(); }}>
+      <header className="flex shrink-0 items-center gap-2 border-b border-white/[0.07] px-4 py-2.5">
+        <MarketBadge code={item.market} />
+        <div className="min-w-0">
+          <h2 id="calendar-post-heading" ref={heading} tabIndex={-1} className="font-semibold outline-none">Edit post</h2>
+          <p className="text-xs text-paper/60">{TEMPLATE_LABEL[item.template] ?? item.template} · Post {item.index + 1}</p>
         </div>
-        <div className="rounded-xl bg-white/[0.03] p-3 text-xs text-paper/55"><p><span className="font-semibold text-paper/80">Goal:</span> {item.goal}</p><p className="mt-1"><span className="font-semibold text-paper/80">Angle:</span> {item.angle.replace("_", " ")}</p></div>
-        <div>
-          <p className="mb-1.5 text-xs font-medium text-paper/50">Status</p>
-          <div className="grid grid-cols-2 gap-2">
-            {STATUSES.map((s) => (
-              <button key={s} onClick={() => onSave({ status: s })} className={`flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm capitalize ${item.status === s ? "bg-paper font-semibold text-ink" : "bg-white/[0.05] hover:bg-white/10"}`}>
-                <span className={`h-2 w-2 rounded-full ${STATUS_STYLE[s]}`} />{s}
-              </button>
-            ))}
+        <Button type="button" variant="ghost" onClick={onClose} aria-label="Close post editor" className="ml-auto !px-2.5"><X size={18} /></Button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <fieldset disabled={saving} className="min-w-0 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="min-w-0 text-xs text-paper/65">Posting day
+                <Select label="Posting day" value={String(day)} onChange={(value) => setDay(Number(value))} className="mt-1 w-full">
+                  {days.map((d) => <option key={d} value={d}>{realDate(release, d) || dayLabel(d)}{release && d === 0 ? " · Release day" : ""}</option>)}
+                </Select>
+              </label>
+              <label className="min-w-0 text-xs text-paper/65">Local time
+                <input type="time" required value={time} onChange={(e) => setTime(e.target.value)} className={`${field} mt-1 min-h-11 [color-scheme:dark]`} />
+              </label>
+              <label className="col-span-2 text-xs text-paper/65">Status
+                <Select label="Status" value={status} onChange={(value) => setStatus(value as PostStatus)} className="mt-1 w-full">
+                  {STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+                </Select>
+              </label>
+            </div>
+            <p className="text-xs text-paper/55">{markets[item.market]?.tz ? `Time zone: ${markets[item.market].tz.replaceAll("_", " ")}. ` : ""}Status is tracked in Earcut.</p>
+            {video ? <div className="mx-auto w-48 max-w-full space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
+              : <Button type="button" variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} {loadingVideo ? "Loading preview…" : "Preview video"}</Button>}
+            {videoError && <p role="alert" className="text-sm text-[#f0a3ad]">{videoError}</p>}
+            <label className="block text-xs text-paper/65">Hook (first on-screen line)
+              <textarea required maxLength={200} value={hook} onChange={(e) => setHook(e.target.value)} rows={2} className={`${field} mt-1 block font-semibold text-paper`} />
+            </label>
+            <label className="block text-xs text-paper/65">Caption
+              <textarea maxLength={500} value={caption} onChange={(e) => setCaption(e.target.value)} rows={3} className={`${field} mt-1 block text-paper`} />
+            </label>
+            <div className="space-y-1 rounded-xl bg-white/[0.04] p-3 text-xs text-paper/65">
+              <p><span className="font-semibold text-paper">Goal</span> {item.goal}</p>
+              <p><span className="font-semibold text-paper">Angle</span> {item.angle.replaceAll("_", " ")}</p>
+            </div>
+          </fieldset>
+        </div>
+        <div className="shrink-0 space-y-2 border-t border-white/[0.07] p-3 sm:p-4">
+          {error && <p role="alert" className="text-sm text-[#f0a3ad]">{error}</p>}
+          <div className="flex gap-2">
+            <Button type="button" className="flex-1" onClick={submit} disabled={!dirty || !hook.trim() || !time || saving}>{saving ? <Spinner /> : <Check size={16} />} {saving ? "Saving…" : "Save changes"}</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>Close</Button>
           </div>
-          <p className="mt-2 text-xs text-paper/40">Status is tracked in Earcut only; nothing is posted for you.</p>
         </div>
-      </div>
-      <div className="flex gap-2 border-t border-white/[0.07] p-4">
-        <Button className="flex-1" disabled={!dirty} onClick={() => onSave({ hook, caption, time, day })}><Check size={16} /> Save changes</Button>
-        <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
     </aside>
   );

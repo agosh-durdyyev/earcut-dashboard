@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, Clapperboard, Download, Film, Mic, Package, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, Clapperboard, Download, Film, Mic, Package, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { api, TEMPLATE_LABEL, type Plan, type Video } from "../api";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
@@ -12,7 +12,7 @@ import { EditSequence } from "../video/SequenceEditor";
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
 export default function VideosView() {
-  const { plans, planId, setPlanId, loaded, footage } = useStudio();
+  const { plans, planId, setPlanId, loaded, footage, refresh } = useStudio();
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [voiceoverEnabled, setVoiceoverEnabled] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -61,7 +61,7 @@ export default function VideosView() {
     const plan = target;
     if (!plan) return;
     setError("");
-    const todo = plan.markets.flatMap((m) => m.posts.map((_, index) => ({ market: m.market, index })));
+    const todo = plan.markets.flatMap((m) => m.posts.flatMap((p, index) => (p.removed ? [] : [{ market: m.market, index }])));
     let done = 0;
     setBusy(quiet ? "Checking videos…" : `Building 0 of ${todo.length}…`);
     // three at a time: footage downloads dominate, the API handles the rest quickly
@@ -107,7 +107,7 @@ export default function VideosView() {
   if (!loaded) return <div className="grid h-full place-items-center text-paper/50"><Spinner /></div>;
   if (!plans.length) return <Empty icon={<Clapperboard />} title="No videos yet" text="Add a song, then press Make videos. Earcut writes the hooks, picks footage and cuts every video to the beat." action={<Button onClick={() => navigate("/songs")}><Sparkles size={16} /> Go to songs</Button>} />;
 
-  const total = plan?.markets.reduce((n, m) => n + m.posts.length, 0) ?? 0;
+  const total = plan?.markets.reduce((n, m) => n + m.posts.filter((p) => !p.removed).length, 0) ?? 0;
   const ready = videos?.filter((v) => v.downloadUrl).length ?? 0;
   const rendering = videos?.filter(busyStatus).length ?? 0;
   const needsRender = videos?.some((v) => !v.downloadUrl && !busyStatus(v));
@@ -123,6 +123,7 @@ export default function VideosView() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
           {!!videos?.length && <Button variant="soft" onClick={() => makeAll()} disabled={!!busy || !plan}><RefreshCw size={16} /> Rebuild</Button>}
+          {plan && <DeleteButton label="Delete all" onConfirm={async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); }} />}
           {!!videos?.length && <Button variant="soft" onClick={renderAll} disabled={!needsRender}><Film size={16} /> Render all MP4s</Button>}
           {videos?.length ? <Button onClick={downloadPack} disabled={!ready}><Package size={16} /> Download pack{ready ? ` (${ready})` : ""}</Button>
             : <Button onClick={() => makeAll()} disabled={!!busy || !plan}><Sparkles size={16} /> Make all videos</Button>}
@@ -146,6 +147,7 @@ export default function VideosView() {
                     <div className="grid grid-cols-2 gap-2"><EditVideoText video={v} onSaved={updateVideo} /><EditSequence video={v} onSaved={updateVideo} /></div>
                     {voiceoverEnabled && (v.template === "green_screen" || post?.angle === "story") && <VoiceoverControl video={v} onGenerated={updateVideo} />}
                     <RenderBar v={v} onRender={() => renderOne(v)} />
+                    <DeleteButton label="Delete video" onConfirm={async () => { await api(`/videos/${v.videoId}`, { method: "DELETE" }); setVideos((vs) => vs?.filter((x) => x.videoId !== v.videoId) ?? null); setPlan((p) => p && { ...p, markets: p.markets.map((m) => m.market !== v.market ? m : { ...m, posts: m.posts.map((po, i) => (i === v.index ? { ...po, removed: true } : po)) }) }); }} />
                   </figure>
                 );
               })}
@@ -204,5 +206,18 @@ function RenderBar({ v, onRender }: { v: Video; onRender(): void }) {
       </button>
       {v.status === "failed" && v.error && <p className="line-clamp-2 text-[11px] text-[#f0a3ad]/80" title={v.error}>{v.error}</p>}
     </div>
+  );
+}
+
+// Two-step delete: no browser dialog, a second click confirms.
+function DeleteButton({ label, onConfirm }: { label: string; onConfirm(): Promise<void> }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
+  return (
+    <button type="button" disabled={busy} onClick={async () => { if (!armed) return setArmed(true); setBusy(true); try { await onConfirm(); } finally { setBusy(false); setArmed(false); } }}
+      className={`flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${armed ? "bg-[#C84B5C] text-white" : "bg-white/[0.04] text-paper/55 hover:bg-white/10 hover:text-paper"}`}>
+      {busy ? <Spinner /> : <Trash2 size={14} />} {armed ? "Click again to delete" : label}
+    </button>
   );
 }
