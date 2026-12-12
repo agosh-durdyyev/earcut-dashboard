@@ -5,6 +5,7 @@ import { api, API, fmtTime, type Song } from "../api";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Spinner } from "../ui";
+import { readTags } from "../tags";
 
 export default function SongsView() {
   const { songs, songId, setSongId, refresh, loaded } = useStudio();
@@ -41,6 +42,16 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
+  const [filled, setFilled] = useState<{ source: string; title?: string; artist?: string } | null>(null);
+  async function pick(f: File | null) {
+    setFile(f); setFilled(null);
+    if (!f) return;
+    const t = await readTags(f);
+    // fill fields that are empty or still hold what we filled in last time
+    setTitle((cur) => (!cur || cur === filled?.title) && t.title ? t.title : cur);
+    setArtist((cur) => (!cur || cur === filled?.artist) && t.artist ? t.artist : cur);
+    if (t.source !== "none") setFilled({ source: t.source, title: t.title, artist: t.artist });
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
@@ -54,16 +65,17 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
     <form onSubmit={submit} className="mx-auto max-w-xl space-y-4 p-8">
       <h2 className="text-2xl font-bold">Upload a song</h2>
       <p className="text-sm text-paper/60">Earcut finds the tempo, the beat grid and the strongest 15-second hook, then times your lyrics to it. Use music you have the rights to.</p>
-      <label onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) { setFile(f); if (!title) setTitle(f.name.replace(/\.[^.]+$/, "")); } }}
+      <label onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void pick(f); }}
         className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-10 text-center transition ${drag ? "border-leaf bg-leaf/10" : "border-white/15 hover:border-white/30"}`}>
         <Upload className="text-leaf" />
         <span className="font-semibold">{file ? file.name : "Drop an MP3, WAV or M4A here"}</span>
         <span className="text-xs text-paper/50">{file ? `${(file.size / 1e6).toFixed(1)} MB` : "or click to choose a file"}</span>
-        <input type="file" accept="audio/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, "")); }} />
+        <input type="file" accept="audio/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist</span><input value={artist} onChange={(e) => setArtist(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
+        {filled && <p className="col-span-full -mt-1 text-xs text-leaf/90">{filled.source === "tags" ? "Filled in from the file's tags. Edit if needed." : "Guessed from the file name. Check before uploading."}</p>}
       </div>
       <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Lyrics of the hook section (optional, one line per row)</span>
         <textarea value={lyrics} onChange={(e) => setLyrics(e.target.value)} rows={5} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base" /></label>
