@@ -16,7 +16,6 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
   const languages = Object.keys(markets);
   const [chosen, setChosen] = useState<string[]>(languages.length ? languages : ["EN", "RO"]);
   const [count, setCount] = useState(5);
-  const [releaseDate, setReleaseDate] = useState("");
   const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "gradient" }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +23,7 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
   async function create() {
     setBusy(true); setError("");
     try {
-      const p = await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: count, releaseDate: releaseDate || undefined, brief }) });
+      const p = await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: count, brief }) });
       await refresh();
       setPlanId(p.planId);
       navigate("/videos");
@@ -61,8 +60,6 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
           <div><p className="mb-1.5 text-xs font-medium text-paper/50">Look</p>
             <BriefPicker value={brief} onChange={setBrief} footage={footage} /></div>
 
-          <label className="block max-w-xs"><span className="mb-1.5 block text-xs font-medium text-paper/50">Release date (optional, fills the calendar)</span>
-            <input type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base [color-scheme:dark]" /></label>
 
           {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
           <Button className="w-full" disabled={busy || !songId || !chosen.length} onClick={create}>

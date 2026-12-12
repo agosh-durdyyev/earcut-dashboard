@@ -126,8 +126,11 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} required={!!file} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist</span><input value={artist} onChange={(e) => setArtist(e.target.value)} required={!!file} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
       </div>
-      <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Lyrics (optional)</span>
-        <textarea value={lyrics} onChange={(e) => setLyrics(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base" /></label>
+      <div><span className="mb-1.5 flex items-center justify-between text-xs font-medium text-paper/50"><label htmlFor="lyrics-text">Lyrics (optional)</label>
+          <span className="relative cursor-pointer rounded-full bg-white/[0.06] px-2.5 py-1 text-paper/70 hover:bg-white/10">Upload .txt or .lrc
+            <input type="file" accept=".txt,.lrc,text/plain" aria-label="Upload lyrics file" className="absolute inset-0 cursor-pointer opacity-0"
+              onChange={async (e) => { const f = e.target.files?.[0]; if (f) setLyrics((await f.text()).slice(0, 50_000)); }} /></span></span>
+        <textarea id="lyrics-text" value={lyrics} onChange={(e) => setLyrics(e.target.value)} rows={3} placeholder="Paste lyrics, one line per row" className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base placeholder:text-paper/30" /></div>
       </>}
     </form>
     </div>
@@ -159,6 +162,7 @@ function SongDetail({ id }: { id: string }) {
   if (!song) return <div className="grid h-full place-items-center text-paper/50"><Spinner /></div>;
   const h = hook ?? song.hook;
   const dirty = !!hook && (Math.abs(hook.start - song.hook.start) > 0.01 || Math.abs(hook.end - song.hook.end) > 0.01);
+  const dur = song.durationSec;
   // Snap to the nearest bar line so cuts and lyrics stay on the beat.
   const snap = (x: number) => song.bars.reduce((best, b) => (Math.abs(b - x) < Math.abs(best - x) ? b : best), x);
   function onDown(e: React.PointerEvent, mode: "move" | "start" | "end") {
@@ -202,7 +206,7 @@ function SongDetail({ id }: { id: string }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[["Tempo", `${song.bpm.toFixed(1)} BPM`], ["Length", fmtTime(song.durationSec)], ["Hook", `${fmtTime(song.hook.start)}–${fmtTime(song.hook.end)}`], ["Bars", String(song.bars.length)]].map(([k, v]) => (
+        {[["Tempo", `${Math.round(song.bpm)} BPM`], ["Length", fmtTime(song.durationSec)], ["Best part", `${fmtTime(song.hook.start)}–${fmtTime(song.hook.end)}`], ["Lyrics", song.lyrics.length ? `${song.lyrics.length} lines` : "None"]].map(([k, v]) => (
           <div key={k} className="rounded-2xl bg-ink p-4"><p className="text-xs text-paper/50">{k}</p><p className="mt-1 text-2xl font-bold">{v}</p></div>
         ))}
       </div>
@@ -210,30 +214,46 @@ function SongDetail({ id }: { id: string }) {
       <div className="rounded-2xl bg-ink p-5">
         <div className="mb-3 flex items-center gap-3">
           <button onClick={playHook} disabled={!src} aria-label={playing ? "Pause" : "Play the hook"} className="grid h-11 w-11 place-items-center rounded-full bg-leaf text-ink disabled:opacity-40">{playing ? <Pause size={18} /> : <Play size={18} />}</button>
-          <div className="min-w-0 flex-1"><p className="font-semibold">{dirty ? "Your hook" : "The hook Earcut found"} · {fmtTime(h.start)}–{fmtTime(h.end)} ({Math.round(h.end - h.start)} s)</p><p className="text-xs text-paper/50">Drag the green window to move it, or its edges to resize (5–30 s). It snaps to bar lines · {fmtTime(t)}</p></div>
-          {dirty && <><Button variant="ghost" onClick={() => setHook(null)} disabled={saving}>Reset</Button><Button onClick={saveHook} disabled={saving}>{saving ? <Spinner /> : null} Save hook</Button></>}
-          {saved && !dirty && <span className="text-xs text-leaf">Saved. Videos rebuild on the new hook when you open Videos.</span>}
-        </div>
-        <div ref={track} className="relative h-28 touch-none select-none" onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-          <div onPointerDown={(e) => onDown(e, "move")} className="absolute inset-y-0 z-10 cursor-grab rounded-lg bg-leaf/15 ring-1 ring-leaf/60 active:cursor-grabbing" style={{ left: pct(h.start), width: pct(h.end - h.start) }}>
-            <span onPointerDown={(e) => onDown(e, "start")} role="slider" aria-label="Hook start" aria-valuenow={Math.round(h.start)} className="absolute inset-y-0 -left-1.5 w-3 cursor-ew-resize rounded bg-leaf/80" />
-            <span onPointerDown={(e) => onDown(e, "end")} role="slider" aria-label="Hook end" aria-valuenow={Math.round(h.end)} className="absolute inset-y-0 -right-1.5 w-3 cursor-ew-resize rounded bg-leaf/80" />
+          <div className="min-w-0 flex-1"><p className="font-semibold">{dirty ? "Your best part" : "Best part"} <span className="font-normal text-paper/60">{fmtTime(h.start)}–{fmtTime(h.end)}</span></p><p className="text-xs text-paper/50">Drag it, or click the song where it should start</p></div>
+          <div role="group" aria-label="Length" className="flex rounded-full bg-white/[0.06] p-0.5 text-xs">
+            {[10, 15, 30].map((len) => {
+              const on = Math.round(h.end - h.start) === len;
+              return <button key={len} onClick={() => setHook({ start: Math.min(h.start, Math.max(0, dur - len)), end: Math.min(dur, Math.min(h.start, Math.max(0, dur - len)) + len) })} aria-pressed={on}
+                className={`min-h-8 rounded-full px-3 font-medium transition ${on ? "bg-leaf text-ink" : "text-paper/70 hover:text-paper"}`}>{len} s</button>;
+            })}
           </div>
-          <div className="absolute inset-0 flex items-center gap-px">
+          {dirty && <><Button variant="ghost" onClick={() => setHook(null)} disabled={saving}>Reset</Button><Button onClick={saveHook} disabled={saving}>{saving ? <Spinner /> : null} Save hook</Button></>}
+          {saved && !dirty && <span className="text-xs text-leaf">Saved</span>}
+        </div>
+        <div ref={track} className="relative h-28 cursor-pointer touch-none select-none" onPointerDown={(e) => {
+            if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.wave) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            const len = h.end - h.start;
+            const start = Math.min(Math.max(0, snap(((e.clientX - r.left) / r.width) * dur)), dur - len);
+            setHook({ start, end: start + len });
+          }} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+          <div onPointerDown={(e) => onDown(e, "move")} className="absolute inset-y-0 z-10 cursor-grab rounded-lg bg-leaf/15 ring-1 ring-leaf/60 active:cursor-grabbing" style={{ left: pct(h.start), width: pct(h.end - h.start) }}>
+            <span onPointerDown={(e) => onDown(e, "start")} role="slider" aria-label="Hook start" aria-valuenow={Math.round(h.start)} className="absolute inset-y-0 -left-2 grid w-4 cursor-ew-resize place-items-center rounded-md bg-leaf"><span className="h-6 w-0.5 rounded bg-ink/60" /></span>
+            <span onPointerDown={(e) => onDown(e, "end")} role="slider" aria-label="Hook end" aria-valuenow={Math.round(h.end)} className="absolute inset-y-0 -right-2 grid w-4 cursor-ew-resize place-items-center rounded-md bg-leaf"><span className="h-6 w-0.5 rounded bg-ink/60" /></span>
+          </div>
+          <div data-wave="1" className="absolute inset-0 flex items-center gap-px">
             {song.peaks.map((p, i) => {
               const at = (i / song.peaks.length) * song.durationSec;
               const inHook = at >= h.start && at <= h.end;
-              return <span key={i} className={`flex-1 rounded-full ${inHook ? "bg-leaf" : "bg-paper/30"}`} style={{ height: `${Math.max(4, (p / max) * 100)}%` }} />;
+              return <span key={i} data-wave="1" className={`flex-1 rounded-full ${inHook ? "bg-leaf" : "bg-paper/30"}`} style={{ height: `${Math.max(4, (p / max) * 100)}%` }} />;
             })}
           </div>
-          <div className="absolute inset-y-0 w-0.5 bg-paper" style={{ left: pct(t) }} />
+          {playing && <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-paper" style={{ left: pct(t) }} />}
+        </div>
+        <div className="relative mt-1.5 h-4 text-[10px] text-paper/40" aria-hidden>
+          {Array.from({ length: Math.floor(dur / 30) + 1 }, (_, i) => i * 30).map((s) => <span key={s} className="absolute -translate-x-1/2" style={{ left: pct(s) }}>{fmtTime(s)}</span>)}
         </div>
         <audio ref={audio} src={src} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
       </div>
 
       {song.lyrics.length > 0 && (
         <div className="rounded-2xl bg-ink p-5">
-          <p className="mb-3 font-semibold">Lyrics on the beat</p>
+          <p className="mb-3 font-semibold">Lyrics</p>
           <ol className="space-y-1.5">
             {song.lyrics.map((l, i) => {
               const now = t >= l.t && t < l.end;
