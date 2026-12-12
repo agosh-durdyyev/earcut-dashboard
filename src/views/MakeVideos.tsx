@@ -16,7 +16,7 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
   const languages = Object.keys(markets);
   const [chosen, setChosen] = useState<string[]>(languages.length ? languages : ["EN", "RO"]);
   const [count, setCount] = useState(5);
-  const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "gradient" }));
+  const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "clips" }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -58,6 +58,11 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
           </div>
 
           <div><p className="mb-1.5 text-xs font-medium text-paper/50">Look</p>
+            {songs.find((s) => s.songId === songId)?.hasVideo
+              ? <p className="mb-2 rounded-xl bg-leaf/10 px-3 py-2 text-xs text-leaf">This song has its music video: the videos are cut from it, in sync.</p>
+              : !footage && <div className="mb-2 rounded-xl bg-[#C84B5C]/12 px-3 py-2.5 text-xs text-[#f0c2c8]">
+                  No footage yet, so the videos would be plain colour. Add the <button type="button" className="font-semibold underline" onClick={() => { onClose(); navigate("/songs"); }}>music video</button> or <button type="button" className="font-semibold underline" onClick={() => { onClose(); navigate("/clips"); }}>your clips</button> first.
+                </div>}
             <BriefPicker value={brief} onChange={setBrief} footage={footage} /></div>
 
 

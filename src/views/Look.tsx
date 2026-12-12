@@ -56,11 +56,11 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-paper/50">Background</span>
-        {(["footage", "clips", "gradient"] as const).map((b) => (
+        {(["footage", "clips"] as const).map((b) => (
           <button key={b} type="button" onClick={() => set({ background: b })} aria-pressed={value.background === b} disabled={b === "footage" && !footage}
             title={b === "footage" && !footage ? "Stock footage isn't connected yet" : undefined}
             className={`min-h-9 rounded-xl px-3 text-sm font-medium transition disabled:opacity-40 ${value.background === b ? "bg-leaf text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>
-            {b === "footage" ? "Stock footage" : b === "clips" ? "My clips" : "Colour"}
+            {b === "footage" ? "Stock footage" : "My clips"}
           </button>
         ))}
       </div>
