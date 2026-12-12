@@ -12,11 +12,11 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
         <div className="my-auto py-12">
           <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-paper/45">Earcut studio · sign in</p>
           <h1 className="mt-3 text-[40px] font-extrabold leading-[1.05] tracking-tight">Sign in to<br />the studio</h1>
-          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post offers to artists. They accept, Earcut makes the videos with your product in them." : "Turn your song into short videos, cut on the beat and ready for TikTok, Reels and Shorts."}</p>
+          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post offers to artists. They accept, Earcut makes the videos with your product in them." : "Pick brand offers that fit your music. Earcut makes the videos with your song and their product; you post them and get paid."}</p>
 
           <p className="mb-3 mt-10 text-sm font-semibold text-paper/85">I am</p>
           <div role="radiogroup" aria-label="I am" className="grid max-w-[400px] grid-cols-2 gap-3">
-            {([["artist", "An artist", "songs → videos"], ["brand", "A brand owner", "offers → videos"]] as const).map(([r, title, sub]) => (
+            {([["artist", "An artist", "promote products with your songs"], ["brand", "A brand owner", "find artists for your product"]] as const).map(([r, title, sub]) => (
               <button key={r} role="radio" aria-checked={role === r} onClick={() => setRole(r)}
                 className={`rounded-2xl border px-4 py-3 text-left transition ${role === r ? "border-leaf bg-leaf/10" : "border-white/10 hover:border-white/25"}`}>
                 <span className="block text-sm font-semibold">{title}</span>
@@ -31,7 +31,7 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
             <DemoButton onUser={onUser} role={role} />
           </div>
 
-          <Flow steps={role === "brand" ? ["Offer", "Artist", "Song", "Video", "#ad"] : ["Song", "Best part", "AI shots", "Video", "Post"]} />
+          <Flow steps={role === "brand" ? ["Post an offer", "Approve an artist", "Videos with your product", "Invoice"] : ["Pick an offer", "Apply with your song", "Earcut makes the videos", "Post with #ad", "Get paid"]} />
         </div>
 
         <p className="text-xs leading-relaxed text-paper/45">
