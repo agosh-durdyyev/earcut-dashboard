@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { Check, CalendarDays, Clapperboard, Film, LogOut, MessageSquareText, Music2, Palette } from "lucide-react";
+import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, MessageSquareText, Music2, Palette } from "lucide-react";
 import type { User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { MakeVideos } from "./views/MakeVideos";
@@ -11,16 +11,18 @@ import SongsView from "./views/Songs";
 import BrandView from "./views/Brand";
 import VideosView from "./views/Videos";
 import ClipsView from "./views/Clips";
+import DealsView from "./views/Deals";
 
 const NAV = [
   { to: "/songs", label: "Songs", icon: Music2 },
   { to: "/clips", label: "Clips", icon: Film },
   { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/deals", label: "Deals", icon: BadgeDollarSign },
   { to: "/agent", label: "Agent", icon: MessageSquareText },
   { to: "/brand", label: "Brand kit", icon: Palette },
 ];
-const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips" };
+const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Deals" };
 
 export default function Shell({ user, onSignOut }: { user: User; onSignOut(): void }) {
   const { pathname } = useLocation();
@@ -53,12 +55,13 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
           </header>
           <main className="min-h-0 flex-1">
             <Routes>
-              <Route path="/" element={<Navigate to="/songs" replace />} />
+              <Route path="/" element={<Navigate to={user.sub === "demo-brand" ? "/deals" : "/songs"} replace />} />
               <Route path="/calendar" element={<CalendarView />} />
               <Route path="/agent" element={<AgentView />} />
               <Route path="/songs" element={<SongsView />} />
               <Route path="/videos" element={<VideosView />} />
               <Route path="/clips" element={<ClipsView />} />
+              <Route path="/deals" element={<DealsView />} />
               <Route path="/brand" element={<BrandView />} />
               <Route path="*" element={<Navigate to="/songs" replace />} />
             </Routes>

@@ -1,4 +1,4 @@
-import { GoogleButton, type User } from "./auth";
+import { GoogleButton, type User, DemoButtons } from "./auth";
 
 // Sample content for the showcase. Artist and song are fictional (Mara Vale, "Night Drive").
 type Tile = { kind: "video"; template: string; hook: string; bg: string } | { kind: "hook"; market: string; lang: string; hook: string; note: string };
@@ -67,6 +67,7 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
 
           <p className="mb-3 mt-10 text-sm font-medium text-paper/80">Continue with</p>
           <GoogleButton onUser={onUser} />
+          <div className="mt-5"><DemoButtons onUser={onUser} /></div>
 
           <ol className="mt-12 space-y-4 border-t border-white/10 pt-8 text-sm text-paper/70">
             {["Add a song from a file or a link", "Pick a look: AI writes the hooks and cuts the footage", "Edit any video, then download or schedule"].map((s, i) => (

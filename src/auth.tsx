@@ -68,3 +68,28 @@ export function GoogleButton({ onUser }: { onUser: (u: User) => void }) {
     </div>
   );
 }
+
+// Pitch demo: one-click sign-in as a fictional artist or brand.
+export function DemoButtons({ onUser }: { onUser: (u: User) => void }) {
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function go(role: "artist" | "brand") {
+    setBusy(role); setError("");
+    const r = await fetch(`${API}/auth/demo`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role }) });
+    const d = await r.json().catch(() => ({}));
+    setBusy("");
+    if (!r.ok) return setError(d.error ?? "Demo sign-in failed");
+    try { localStorage.setItem(KEY, d.token); localStorage.setItem("earcut.onboarded", "1"); } catch { /* ignore */ }
+    onUser(d.user);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-paper/50">Or try the demo:</p>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => go("artist")} disabled={!!busy} className="min-h-11 rounded-xl bg-white/[0.07] px-4 text-sm font-semibold hover:bg-white/[0.12] disabled:opacity-50">{busy === "artist" ? "…" : "I'm an artist"}</button>
+        <button onClick={() => go("brand")} disabled={!!busy} className="min-h-11 rounded-xl bg-white/[0.07] px-4 text-sm font-semibold hover:bg-white/[0.12] disabled:opacity-50">{busy === "brand" ? "…" : "I'm a brand"}</button>
+      </div>
+      {error && <p className="text-sm text-[#f0a3ad]">{error}</p>}
+    </div>
+  );
+}
