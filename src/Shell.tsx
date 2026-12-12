@@ -83,7 +83,7 @@ function Steps() {
   const next = steps.find((s) => !s.done);
   return (
     <>
-      <ol className="flex min-w-0 items-center gap-1 overflow-x-auto text-sm">
+      <ol className="flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-1.5 text-sm">
         {steps.map((s, i) => (
           <li key={s.n} className="flex shrink-0 items-center gap-1">
             {i > 0 && <span className="h-px w-3 bg-white/15 sm:w-6" aria-hidden />}

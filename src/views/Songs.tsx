@@ -111,7 +111,7 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
           : <input value={link} onChange={(e) => setLink(e.target.value)} type="text" inputMode="url" autoComplete="off" aria-label="Song link"
               placeholder="Paste a YouTube, SoundCloud or Spotify link, or drop a file" className="min-h-11 min-w-0 flex-1 rounded-xl bg-ink px-3 text-base placeholder:text-paper/35" />}
         <Button type="submit" className="min-h-11 shrink-0 px-5" disabled={file ? busy : !link.trim() || importing}>
-          {busy || importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : "Analysing…"}</> : "Add song"}</Button>
+          {busy || importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : <Stages />}</> : "Add song"}</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {platform === "spotify" && !file
@@ -254,7 +254,12 @@ function SongDetail({ id }: { id: string }) {
       {song.lyrics.length === 0 && <FindLyrics songId={song.songId} onFound={setSong} />}
       {song.lyrics.length > 0 && (
         <div className="rounded-2xl bg-ink p-5">
-          <p className="mb-3 font-semibold">Lyrics</p>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <p className="font-semibold">Lyrics</p>
+            {song.lyricsFrom && <span className="rounded-full bg-leaf/15 px-2.5 py-1 text-xs text-leaf">{LYRICS_FROM[song.lyricsFrom]}</span>}
+            <span className="text-xs text-paper/50">{song.lyrics.length} {song.lyrics.length === 1 ? "line" : "lines"} in the best part{song.lrc ? ` · ${song.lrc.split("\n").filter((l) => /\[\d+:\d/.test(l) && l.replace(/\[[^\]]*\]/g, "").trim()).length} in the song` : ""}</span>
+            <ReplaceLyrics songId={song.songId} onDone={setSong} />
+          </div>
           <ol className="space-y-1.5">
             {song.lyrics.map((l, i) => {
               const now = t >= l.t && t < l.end;
@@ -281,5 +286,40 @@ function FindLyrics({ songId, onFound }: { songId: string; onFound(s: Song): voi
       <div className="min-w-0 flex-1"><p className="font-semibold">No lyrics yet</p><p className="text-xs text-paper/50">{error || "We can look them up or listen to the song."}</p></div>
       <Button onClick={find} disabled={busy}>{busy ? <><Spinner /> Finding…</> : "Find lyrics"}</Button>
     </div>
+  );
+}
+
+const LYRICS_FROM: Record<string, string> = { lrclib: "Found online, timed", transcribed: "Heard in the song", description: "From the video description", user: "Added by you" };
+
+// What the analysis is doing right now (roughly: the steps run in this order on the server).
+function Stages() {
+  const steps = ["Uploading…", "Finding the beat…", "Picking the best part…", "Looking for lyrics…", "Almost done…"];
+  const [i, setI] = useState(0);
+  useEffect(() => { const id = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 6000); return () => clearInterval(id); }, [steps.length]);
+  return <span aria-live="polite">{steps[i]}</span>;
+}
+
+function ReplaceLyrics({ songId, onDone }: { songId: string; onDone(s: Song): void }) {
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  async function upload(f: File) {
+    setBusy("Saving…"); setMsg("");
+    try { onDone(await api<Song>(`/songs/${songId}`, { method: "PATCH", body: JSON.stringify({ lyrics: (await f.text()).slice(0, 50_000) }) })); setMsg("Saved"); }
+    catch (e) { setMsg((e as Error).message); }
+    setBusy("");
+  }
+  async function findAgain() {
+    setBusy("Searching…"); setMsg("");
+    try { onDone(await api<Song>(`/songs/${songId}/find-lyrics`, { method: "POST" })); setMsg("Updated"); }
+    catch (e) { setMsg((e as Error).message); }
+    setBusy("");
+  }
+  return (
+    <span className="ml-auto flex items-center gap-2 text-xs">
+      {busy ? <span className="flex items-center gap-1.5 text-paper/60"><Spinner /> {busy}</span> : msg && <span className="text-paper/60">{msg}</span>}
+      <button onClick={findAgain} disabled={!!busy} className="min-h-8 rounded-full bg-white/[0.06] px-3 text-paper/75 hover:bg-white/10 disabled:opacity-40">Find again</button>
+      <label className="relative min-h-8 cursor-pointer rounded-full bg-white/[0.06] px-3 leading-8 text-paper/75 hover:bg-white/10">Upload .lrc or .txt
+        <input type="file" accept=".txt,.lrc,text/plain" className="absolute inset-0 cursor-pointer opacity-0" aria-label="Upload lyrics file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} /></label>
+    </span>
   );
 }
