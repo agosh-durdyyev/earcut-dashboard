@@ -41,6 +41,7 @@ export type SpecLook = {
   grade: "natural" | "film" | "bw" | "teal_orange" | "vhs" | "dream" | "vivid";
   transition: "cut" | "flash" | "punch" | "fade";
   textCase: "none" | "upper" | "lower";
+  caption?: "clean" | "box";
   vignette: number;
   aiLabel?: boolean;
 };

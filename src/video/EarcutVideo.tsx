@@ -167,15 +167,20 @@ function TextLayer({ layer, spec, scene }: { layer: Extract<Layer, { type: "text
   const text = layer.anim === "type" ? layer.text.slice(0, Math.ceil(interpolate(local, [0, Math.min(1.4, layer.text.length * 0.045)], [0, layer.text.length], { extrapolateRight: "clamp" }))) : layer.text;
   const style: React.CSSProperties = layer.anim === "pop" ? { transform: `scale(${0.6 + 0.4 * pop})`, opacity: pop } : { opacity: layer.anim === "fade" ? fade : 1 };
 
-  const box =
-    layer.role === "hook" ? { background: "#fff", color: "#111", fontSize: 76, fontWeight: 800, padding: "22px 34px", borderRadius: 22, lineHeight: 1.18 }
+  // Clean captions: the label-reel look, white text straight on the footage, always at the top.
+  const clean = spec.style.look?.caption === "clean" && (layer.role === "hook" || layer.role === "caption");
+  if (clean) layer = { ...layer, position: "top" }; // the body caption stays put across the cut (see "shown")
+  const shown: React.CSSProperties = clean && layer.role === "caption" ? {} : style;
+  const box = clean
+    ? { color: "#fff", fontSize: 64, fontWeight: 800, lineHeight: 1.18, textShadow: "0 2px 4px rgba(0,0,0,0.55), 0 6px 24px rgba(0,0,0,0.45)", letterSpacing: -0.5 }
+    : layer.role === "hook" ? { background: "#fff", color: "#111", fontSize: 76, fontWeight: 800, padding: "22px 34px", borderRadius: 22, lineHeight: 1.18 }
     : layer.role === "reaction" ? { background: spec.style.accent, color: "#111", fontSize: 54, fontWeight: 800, padding: "14px 28px", borderRadius: 999 }
     : layer.role === "story" ? { background: "rgba(0,0,0,0.55)", color: "#fff", fontSize: 58, fontWeight: 700, padding: "26px 34px", borderRadius: 24, lineHeight: 1.25 }
     : { color: "#fff", fontSize: 60 * typo(spec.style.look).scale, fontWeight: 800, textShadow: "0 4px 18px rgba(0,0,0,0.6)", lineHeight: 1.2, ...(spec.style.look ? typoCss(typo(spec.style.look)) : {}) };
 
   return (
     <AbsoluteFill style={{ alignItems: "center", padding: "0 130px 0 90px", ...POS[layer.position] }}>
-      <div style={{ ...box, ...style, textAlign: "center", maxWidth: 860, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" } as React.CSSProperties}>{text}</div>
+      <div style={{ ...box, ...shown, textAlign: "center", maxWidth: 860, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" } as React.CSSProperties}>{text}</div>
     </AbsoluteFill>
   );
 }

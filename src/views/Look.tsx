@@ -10,24 +10,25 @@ import type { SpecLook } from "../video/spec";
 
 type Vibe = { id: string; name: string; line: string; bg: string; font: SpecLook["font"]; textCase: SpecLook["textCase"] };
 export const VIBES: Vibe[] = [
-  { id: "auto", name: "Let Earcut decide", line: "Reads the song's tempo, energy and lyrics", bg: "linear-gradient(135deg,#2b3a24,#74A54D 60%,#DBDAD7)", font: "bold", textCase: "none" },
-  { id: "cinematic", name: "Cinematic", line: "Slow cuts, film grade, elegant serif", bg: "linear-gradient(160deg,#1b1a17,#5a4a35 55%,#c9a46a)", font: "editorial", textCase: "none" },
-  { id: "hype", name: "Hype", line: "Cuts every 2 beats, flashes, huge words", bg: "linear-gradient(160deg,#1a0b2e,#e3236b 55%,#ffcf3a)", font: "condensed", textCase: "upper" },
-  { id: "dreamy", name: "Dreamy", line: "Soft glow, word-by-word, lowercase", bg: "linear-gradient(160deg,#2c2440,#b28fd6 55%,#ffd9ec)", font: "editorial", textCase: "lower" },
-  { id: "raw", name: "Raw UGC", line: "Phone-shot feel, native captions", bg: "linear-gradient(160deg,#202020,#4f5b4a 55%,#a9b59c)", font: "bold", textCase: "lower" },
-  { id: "retro", name: "Retro VHS", line: "Scanlines, marker type, zoom hits", bg: "linear-gradient(160deg,#25122b,#e0673b 55%,#38c9c0)", font: "marker", textCase: "none" },
-  { id: "dark", name: "Dark", line: "Black & white, hard flashes, poster type", bg: "linear-gradient(160deg,#050505,#3a3a3a 55%,#bdbdbd)", font: "condensed", textCase: "upper" },
+  { id: "auto", name: "Let Earcut decide", line: "Picked from your song", bg: "linear-gradient(135deg,#2b3a24,#74A54D 60%,#DBDAD7)", font: "bold", textCase: "none" },
+  { id: "cinematic", name: "Cinematic", line: "Slow cuts, film grain", bg: "linear-gradient(160deg,#1b1a17,#5a4a35 55%,#c9a46a)", font: "editorial", textCase: "none" },
+  { id: "hype", name: "Hype", line: "Fast cuts, big words", bg: "linear-gradient(160deg,#1a0b2e,#e3236b 55%,#ffcf3a)", font: "condensed", textCase: "upper" },
+  { id: "dreamy", name: "Dreamy", line: "Soft glow, word by word", bg: "linear-gradient(160deg,#2c2440,#b28fd6 55%,#ffd9ec)", font: "editorial", textCase: "lower" },
+  { id: "raw", name: "Raw UGC", line: "Phone-shot feel", bg: "linear-gradient(160deg,#202020,#4f5b4a 55%,#a9b59c)", font: "bold", textCase: "lower" },
+  { id: "retro", name: "Retro VHS", line: "Scanlines, zoom hits", bg: "linear-gradient(160deg,#25122b,#e0673b 55%,#38c9c0)", font: "marker", textCase: "none" },
+  { id: "dark", name: "Dark", line: "Black and white, flashes", bg: "linear-gradient(160deg,#050505,#3a3a3a 55%,#bdbdbd)", font: "condensed", textCase: "upper" },
 ];
 
 const OPTIONS: { key: keyof Brief; label: string; items: [string, string][] }[] = [
   { key: "lyricStyle", label: "Lyrics on screen", items: [["wipe", "Line wipe"], ["karaoke", "Karaoke"], ["kinetic", "Kinetic words"], ["stack", "Word stack"]] },
   { key: "font", label: "Typography", items: [["bold", "Bold sans"], ["condensed", "Poster"], ["editorial", "Serif italic"], ["marker", "Marker"], ["mono", "Typewriter"]] },
   { key: "grade", label: "Colour grade", items: [["natural", "Natural"], ["film", "Film"], ["bw", "B&W"], ["teal_orange", "Teal & orange"], ["vhs", "VHS"], ["dream", "Dream glow"], ["vivid", "Vivid"]] },
-  { key: "pace", label: "Cutting pace", items: [["calm", "Calm · 2 bars"], ["groove", "Groove · 1 bar"], ["frantic", "Frantic · 2 beats"]] },
+  { key: "pace", label: "Cutting pace", items: [["calm", "Calm"], ["groove", "Groove"], ["frantic", "Frantic"]] },
+  { key: "caption", label: "Opening line", items: [["clean", "Clean text"], ["box", "White box"]] },
 ];
 export const optionLabel = (key: string, value: string) => OPTIONS.find((o) => o.key === key)?.items.find(([v]) => v === value)?.[1] ?? value;
 
-export const defaultBrief = (): Brief => ({ vibe: "auto", font: "auto", lyricStyle: "auto", grade: "auto", pace: "auto", background: "footage", aiLabel: false });
+export const defaultBrief = (): Brief => ({ vibe: "auto", font: "auto", lyricStyle: "auto", grade: "auto", pace: "auto", caption: "auto", background: "footage", aiLabel: false });
 
 export function BriefPicker({ value, onChange, footage }: { value: Brief; onChange(b: Brief): void; footage: boolean }) {
   const [more, setMore] = useState(false);
@@ -55,23 +56,23 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-paper/50">Background</span>
-        {(["footage", "gradient"] as const).map((b) => (
+        {(["footage", "clips", "gradient"] as const).map((b) => (
           <button key={b} type="button" onClick={() => set({ background: b })} aria-pressed={value.background === b} disabled={b === "footage" && !footage}
+            title={b === "footage" && !footage ? "Stock footage isn't connected yet" : undefined}
             className={`min-h-9 rounded-xl px-3 text-sm font-medium transition disabled:opacity-40 ${value.background === b ? "bg-leaf text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>
-            {b === "footage" ? "Filmed footage, cut to the beat" : "Colour gradients"}
+            {b === "footage" ? "Stock footage" : b === "clips" ? "My clips" : "Colour"}
           </button>
         ))}
-        {!footage && <span className="text-[11px] text-paper/40">Footage needs the stock library to be connected.</span>}
       </div>
-      {value.background === "footage" && (
+      {value.background !== "gradient" && (
         <input value={value.footageNotes ?? ""} maxLength={300} onChange={(e) => set({ footageNotes: e.target.value || undefined })}
-          placeholder="Optional: what should we see? e.g. night drives, rain, empty city, ocean at dawn"
+          placeholder="What should we see? e.g. night drive, rain, sea"
           className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-sm placeholder:text-paper/30" />
       )}
 
       <label className="flex items-center gap-2 text-xs text-paper/60">
         <input type="checkbox" checked={!!value.aiLabel} onChange={(e) => set({ aiLabel: e.target.checked })} className="accent-leaf" />
-        Show a small “AI-assisted” tag on the videos (the Studio and the download pack always label them)
+        Show “AI-assisted” on videos
       </label>
       <button type="button" onClick={() => setMore(!more)} className="text-xs font-medium text-leaf hover:underline">
         {more ? "Hide fine-tuning" : `Fine-tune the look${fixed ? ` (${fixed} fixed)` : ""}`}
@@ -111,10 +112,10 @@ export function LookPanel({ plan, footage, onRestyled }: { plan: Plan; footage: 
         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-leaf/15 text-leaf"><Palette size={18} /></div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{d ? <>Look: {VIBES.find((v) => v.id === d.vibe)?.name ?? d.vibe}</> : "No creative direction yet"}</p>
-          <p className="mt-0.5 text-sm text-paper/60">{d ? d.rationale : "This plan was made before creative briefs. Pick a look to restyle all its videos."}</p>
+          <p className="mt-0.5 text-sm text-paper/60">{d ? d.rationale : "Pick a look for these videos."}</p>
           {d && (
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-              {[optionLabel("lyricStyle", d.lyricStyle), optionLabel("font", d.font), optionLabel("grade", d.grade), optionLabel("pace", d.pace), `${d.transition} transitions`, d.background === "footage" ? `${d.shots.length} shots` : "gradients"].map((t) => (
+              {[optionLabel("lyricStyle", d.lyricStyle), optionLabel("font", d.font), optionLabel("grade", d.grade), optionLabel("pace", d.pace), d.background === "footage" ? "Stock footage" : d.background === "clips" ? "My clips" : "Colour"].map((t) => (
                 <span key={t} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-paper/70">{t}</span>
               ))}
             </div>
@@ -141,7 +142,7 @@ export function LookPanel({ plan, footage, onRestyled }: { plan: Plan; footage: 
               <Button className="flex-1" disabled={!!busy} onClick={() => apply(false)}>{busy === "Applying…" ? <Spinner /> : <RefreshCw size={16} />} Apply look</Button>
               <Button variant="soft" disabled={!!busy} onClick={() => apply(true)}>{busy.startsWith("Directing") ? <Spinner /> : <Sparkles size={16} />} New shot list too</Button>
             </div>
-            <p className="mt-2 text-[11px] text-paper/40">Videos are rebuilt as new versions; earlier versions are kept. Render the MP4s again afterwards.</p>
+            
           </div>
         </div>
       )}
