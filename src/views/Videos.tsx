@@ -7,6 +7,7 @@ import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
 import { LookPanel } from "./Look";
+import { EditSequence } from "../video/SequenceEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
@@ -126,7 +127,7 @@ export default function VideosView() {
                     <figcaption className="flex items-center gap-2 text-xs text-paper/60">
                       <MarketBadge code={v.market} small /><span>{post ? `${post.day === 0 ? "Release day" : `D${post.day > 0 ? "+" : ""}${post.day}`} · ${post.time}` : ""}</span><span className="ml-auto truncate">{TEMPLATE_LABEL[v.template] ?? v.template}</span><span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-paper/60" title="Made with AI assistance. Turn on the platform's AI label when you post.">AI-assisted</span>
                     </figcaption>
-                    <EditVideoText video={v} onSaved={updateVideo} />
+                    <div className="grid grid-cols-2 gap-2"><EditVideoText video={v} onSaved={updateVideo} /><EditSequence video={v} onSaved={updateVideo} /></div>
                     {voiceoverEnabled && (v.template === "green_screen" || post?.angle === "story") && <VoiceoverControl video={v} onGenerated={updateVideo} />}
                     <RenderBar v={v} onRender={() => renderOne(v)} />
                   </figure>

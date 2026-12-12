@@ -133,7 +133,12 @@ function SongDetail({ id }: { id: string }) {
   const [src, setSrc] = useState<string>();
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
+  const [hook, setHook] = useState<{ start: number; end: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ mode: "move" | "start" | "end"; x: number; start: number; end: number } | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -145,9 +150,40 @@ function SongDetail({ id }: { id: string }) {
   }, [id]);
 
   if (!song) return <div className="grid h-full place-items-center text-paper/50"><Spinner /></div>;
+  const h = hook ?? song.hook;
+  const dirty = !!hook && (Math.abs(hook.start - song.hook.start) > 0.01 || Math.abs(hook.end - song.hook.end) > 0.01);
+  // Snap to the nearest bar line so cuts and lyrics stay on the beat.
+  const snap = (x: number) => song.bars.reduce((best, b) => (Math.abs(b - x) < Math.abs(best - x) ? b : best), x);
+  function onDown(e: React.PointerEvent, mode: "move" | "start" | "end") {
+    e.preventDefault(); e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { mode, x: e.clientX, start: h.start, end: h.end };
+  }
+  function onMove(e: React.PointerEvent) {
+    const d = drag.current, el = track.current;
+    if (!d || !el || !song) return;
+    const dt = ((e.clientX - d.x) / el.clientWidth) * song.durationSec;
+    const dur = song.durationSec;
+    if (d.mode === "move") {
+      const len = d.end - d.start;
+      const start = Math.min(Math.max(0, snap(d.start + dt)), dur - len);
+      setHook({ start, end: Math.min(dur, start + len) });
+    } else if (d.mode === "start") {
+      setHook({ start: Math.min(Math.max(0, d.end - 30, snap(d.start + dt)), d.end - 5), end: d.end });
+    } else {
+      setHook({ start: d.start, end: Math.max(Math.min(dur, d.start + 30, snap(d.end + dt)), d.start + 5) });
+    }
+    setSaved(false);
+  }
+  async function saveHook() {
+    if (!hook) return;
+    setSaving(true);
+    try { const s = await api<Song>(`/songs/${id}`, { method: "PATCH", body: JSON.stringify({ hook }) }); setSong(s); setHook(null); setSaved(true); }
+    finally { setSaving(false); }
+  }
   const pct = (s: number) => `${(s / song.durationSec) * 100}%`;
   const max = Math.max(...song.peaks, 0.001);
-  const playHook = () => { const a = audio.current; if (!a) return; if (playing) { a.pause(); return; } a.currentTime = song.hook.start; a.play().catch(() => {}); };
+  const playHook = () => { const a = audio.current; if (!a) return; if (playing) { a.pause(); return; } a.currentTime = h.start; a.play().catch(() => {}); };
 
   return (
     <div className="space-y-6 p-4 sm:p-8">
@@ -166,14 +202,19 @@ function SongDetail({ id }: { id: string }) {
       <div className="rounded-2xl bg-ink p-5">
         <div className="mb-3 flex items-center gap-3">
           <button onClick={playHook} disabled={!src} aria-label={playing ? "Pause" : "Play the hook"} className="grid h-11 w-11 place-items-center rounded-full bg-leaf text-ink disabled:opacity-40">{playing ? <Pause size={18} /> : <Play size={18} />}</button>
-          <div><p className="font-semibold">The hook Earcut found</p><p className="text-xs text-paper/50">Loudest 15-second window, starting on a bar line · {fmtTime(t)}</p></div>
+          <div className="min-w-0 flex-1"><p className="font-semibold">{dirty ? "Your hook" : "The hook Earcut found"} · {fmtTime(h.start)}–{fmtTime(h.end)} ({Math.round(h.end - h.start)} s)</p><p className="text-xs text-paper/50">Drag the green window to move it, or its edges to resize (5–30 s). It snaps to bar lines · {fmtTime(t)}</p></div>
+          {dirty && <><Button variant="ghost" onClick={() => setHook(null)} disabled={saving}>Reset</Button><Button onClick={saveHook} disabled={saving}>{saving ? <Spinner /> : null} Save hook</Button></>}
+          {saved && !dirty && <span className="text-xs text-leaf">Saved. Press “Sync with plan” in Videos to rebuild them on the new hook.</span>}
         </div>
-        <div className="relative h-28">
-          <div className="absolute inset-y-0 rounded-lg bg-leaf/15 ring-1 ring-leaf/50" style={{ left: pct(song.hook.start), width: pct(song.hook.end - song.hook.start) }} />
+        <div ref={track} className="relative h-28 touch-none select-none" onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+          <div onPointerDown={(e) => onDown(e, "move")} className="absolute inset-y-0 z-10 cursor-grab rounded-lg bg-leaf/15 ring-1 ring-leaf/60 active:cursor-grabbing" style={{ left: pct(h.start), width: pct(h.end - h.start) }}>
+            <span onPointerDown={(e) => onDown(e, "start")} role="slider" aria-label="Hook start" aria-valuenow={Math.round(h.start)} className="absolute inset-y-0 -left-1.5 w-3 cursor-ew-resize rounded bg-leaf/80" />
+            <span onPointerDown={(e) => onDown(e, "end")} role="slider" aria-label="Hook end" aria-valuenow={Math.round(h.end)} className="absolute inset-y-0 -right-1.5 w-3 cursor-ew-resize rounded bg-leaf/80" />
+          </div>
           <div className="absolute inset-0 flex items-center gap-px">
             {song.peaks.map((p, i) => {
               const at = (i / song.peaks.length) * song.durationSec;
-              const inHook = at >= song.hook.start && at <= song.hook.end;
+              const inHook = at >= h.start && at <= h.end;
               return <span key={i} className={`flex-1 rounded-full ${inHook ? "bg-leaf" : "bg-paper/30"}`} style={{ height: `${Math.max(4, (p / max) * 100)}%` }} />;
             })}
           </div>
