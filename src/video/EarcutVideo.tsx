@@ -148,9 +148,26 @@ function Background({ layer, spec, scene }: { layer: Extract<Layer, { type: "bac
       {layer.image
         ? <img src={layer.image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         : <AbsoluteFill style={{ background: `linear-gradient(${angle}deg, ${layer.colors[0]} 10%, ${layer.colors[1]} 95%)` }} />}
-      {/* soft light blobs so plain gradients feel filmed, not flat */}
-      <AbsoluteFill style={{ background: `radial-gradient(circle at ${30 + Math.sin(global * 0.7) * 15}% ${35 + Math.cos(global * 0.5) * 10}%, rgba(255,255,255,0.16), transparent 45%)` }} />
+      {!layer.image && <Aurora colors={layer.colors} accent={spec.style.accent} t={global} beat={beatPulse(spec.beats, global, 1)} />}
     </AbsoluteFill>
+  );
+}
+
+// Moving light for colour backgrounds: drifting colour blobs, a slow light sweep that flares on the beat, and grain.
+function Aurora({ colors, accent, t, beat }: { colors: string[]; accent: string; t: number; beat: number }) {
+  const blob = (c: string, x: number, y: number, r: number, o: number) =>
+    `radial-gradient(circle at ${x}% ${y}%, ${c}${Math.round(o * 255).toString(16).padStart(2, "0")}, transparent ${r}%)`;
+  return (
+    <>
+      <AbsoluteFill style={{ background: [
+        blob(accent, 25 + Math.sin(t * 0.45) * 22, 30 + Math.cos(t * 0.35) * 18, 48, 0.55),
+        blob(colors[1] ?? accent, 75 + Math.cos(t * 0.3) * 20, 65 + Math.sin(t * 0.4) * 20, 55, 0.6),
+        blob("#ffffff", 50 + Math.sin(t * 0.6) * 30, 15 + Math.cos(t * 0.5) * 10, 30, 0.12 + beat * 0.25),
+      ].join(", "), filter: "blur(30px)", mixBlendMode: "screen" }} />
+      <AbsoluteFill style={{ background: `linear-gradient(${110 + Math.sin(t * 0.2) * 25}deg, transparent ${38 + Math.sin(t * 0.5) * 20}%, rgba(255,255,255,${0.05 + beat * 0.18}) 50%, transparent ${62 + Math.sin(t * 0.5) * 20}%)`, mixBlendMode: "overlay" }} />
+      <AbsoluteFill style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")", opacity: 0.12, mixBlendMode: "overlay" }} />
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.55) 100%)" }} />
+    </>
   );
 }
 
@@ -288,15 +305,30 @@ function Waveform({ layer, spec, scene }: { layer: Extract<Layer, { type: "wavef
   );
 }
 
+// "INNA - Cola Song (feat. J Balvin) | Official Music Video" -> { title: "Cola Song", feat: "feat. J Balvin" }
+export function cleanTitle(raw: string, artist?: string) {
+  let t = raw.replace(/\s*[|｜].*$/, "").replace(/\s*[([](?:official|lyric|audio|video|visuali[sz]er|4k|hd|hq|clip oficial|videoclip)[^)\]]*[)\]]/gi, "").trim();
+  if (artist) t = t.replace(new RegExp(`^${artist.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[-–—:]\\s*`, "i"), "");
+  const feat = t.match(/\s*[([]?\s*((?:feat\.?|ft\.?|featuring|with)\s+[^)\]]+)[)\]]?\s*$/i);
+  if (feat) t = t.slice(0, feat.index).trim();
+  return { title: t || raw, feat: feat?.[1].replace(/^(ft\.?|featuring)/i, "feat.") };
+}
+
 function EndCard({ layer, spec, scene }: { layer: Extract<Layer, { type: "endcard" }>; spec: VideoSpec; scene: Scene }) {
-  const { frame, fps } = useTimes(scene);
+  const { frame, fps, global } = useTimes(scene);
   const s = spring({ frame, fps, config: { damping: 13 } });
+  const s2 = spring({ frame: frame - 6, fps, config: { damping: 14 } });
+  const s3 = spring({ frame: frame - 12, fps, config: { damping: 12 } });
+  const { title, feat } = cleanTitle(layer.title, layer.artist);
+  const size = Math.max(84, Math.min(150, 1500 / Math.max(6, title.length))) * typo(spec.style.look).scale;
+  const pulse = 1 + beatPulse(spec.beats, global, 0.04);
   return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: "0 110px", textAlign: "center" }}>
-      <div style={{ transform: `scale(${0.85 + 0.15 * s})`, opacity: s }}>
-        <div style={{ fontSize: 120 * typo(spec.style.look).scale, fontWeight: 900, lineHeight: 1, letterSpacing: -3, ...(spec.style.look ? typoCss(typo(spec.style.look)) : {}), textShadow: "0 6px 30px rgba(0,0,0,0.5)" }}>{layer.title}</div>
-        <div style={{ fontSize: 56, fontWeight: 600, marginTop: 18, opacity: 0.85 }}>{layer.artist}</div>
-        <div style={{ display: "inline-block", marginTop: 46, background: spec.style.accent, color: "#111", fontSize: 44, fontWeight: 800, padding: "18px 40px", borderRadius: 999, maxWidth: 820 }}>{layer.cta}</div>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: "0 100px", textAlign: "center" }}>
+      <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 8, textTransform: "uppercase", opacity: 0.8 * s, transform: `translateY(${(1 - s) * 20}px)` }}>{layer.artist}</div>
+      <div style={{ marginTop: 18, fontSize: size, fontWeight: 900, lineHeight: 0.95, letterSpacing: -2, ...(spec.style.look ? typoCss(typo(spec.style.look)) : {}), textShadow: "0 8px 40px rgba(0,0,0,0.55)", transform: `scale(${(0.8 + 0.2 * s2) * pulse})`, opacity: s2 }}>{title}</div>
+      {feat && <div style={{ marginTop: 16, fontSize: 38, fontWeight: 600, opacity: 0.75 * s2 }}>{feat}</div>}
+      <div style={{ marginTop: 54, display: "inline-flex", alignItems: "center", gap: 14, background: "rgba(255,255,255,0.12)", border: "2px solid rgba(255,255,255,0.35)", backdropFilter: "blur(8px)", color: "#fff", fontSize: layer.cta.length > 28 ? 34 : 42, fontWeight: 700, padding: "18px 36px", borderRadius: 999, maxWidth: 820, opacity: s3, transform: `translateY(${(1 - s3) * 30}px)` }}>
+        <span style={{ width: 14, height: 14, borderRadius: 99, background: spec.style.accent, boxShadow: `0 0 18px ${spec.style.accent}` }} />{layer.cta}
       </div>
     </AbsoluteFill>
   );
