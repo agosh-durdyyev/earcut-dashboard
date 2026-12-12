@@ -136,41 +136,10 @@ function LayerView({ layer, spec, scene }: { layer: Layer; spec: VideoSpec; scen
 }
 
 function Background({ layer, spec, scene }: { layer: Extract<Layer, { type: "background" }>; spec: VideoSpec; scene: Scene }) {
-  const { local, global } = useTimes(scene);
-  const dur = scene.end - scene.start;
-  const zoom = interpolate(local, [0, dur], [1, layer.zoom]) + beatPulse(spec.beats, global, spec.style.pulse);
-  const angle = 160 + Math.sin(global * 0.4) * 20;
-  if (spec.footage?.length) {
-    // Footage plays underneath (see <Footage>); here only a scrim that keeps text readable.
-    const end = scene.role === "end" ? interpolate(local, [0, 0.4], [0, 0.5], { extrapolateRight: "clamp" }) : 0;
-    return <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.6) 100%), rgba(0,0,0,${end})` }} />;
-  }
-  return (
-    <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: GRADE[spec.style.look?.grade ?? "none"] }}>
-      {layer.image
-        ? <img src={layer.image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-        : <AbsoluteFill style={{ background: `linear-gradient(${angle}deg, ${layer.colors[0]} 10%, ${layer.colors[1]} 95%)` }} />}
-      {!layer.image && <Aurora colors={layer.colors} accent={spec.style.accent} t={global} beat={beatPulse(spec.beats, global, 1)} />}
-    </AbsoluteFill>
-  );
-}
-
-// Moving light for colour backgrounds: drifting colour blobs, a slow light sweep that flares on the beat, and grain.
-function Aurora({ colors, accent, t, beat }: { colors: string[]; accent: string; t: number; beat: number }) {
-  const blob = (c: string, x: number, y: number, r: number, o: number) =>
-    `radial-gradient(circle at ${x}% ${y}%, ${c}${Math.round(o * 255).toString(16).padStart(2, "0")}, transparent ${r}%)`;
-  return (
-    <>
-      <AbsoluteFill style={{ background: [
-        blob(accent, 25 + Math.sin(t * 0.45) * 22, 30 + Math.cos(t * 0.35) * 18, 48, 0.55),
-        blob(colors[1] ?? accent, 75 + Math.cos(t * 0.3) * 20, 65 + Math.sin(t * 0.4) * 20, 55, 0.6),
-        blob("#ffffff", 50 + Math.sin(t * 0.6) * 30, 15 + Math.cos(t * 0.5) * 10, 30, 0.12 + beat * 0.25),
-      ].join(", "), filter: "blur(30px)", mixBlendMode: "screen" }} />
-      <AbsoluteFill style={{ background: `linear-gradient(${110 + Math.sin(t * 0.2) * 25}deg, transparent ${38 + Math.sin(t * 0.5) * 20}%, rgba(255,255,255,${0.05 + beat * 0.18}) 50%, transparent ${62 + Math.sin(t * 0.5) * 20}%)`, mixBlendMode: "overlay" }} />
-      <AbsoluteFill style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")", opacity: 0.12, mixBlendMode: "overlay" }} />
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.55) 100%)" }} />
-    </>
-  );
+  const { local } = useTimes(scene);
+  if (!spec.footage?.length) return layer.image ? <AbsoluteFill><img src={layer.image} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></AbsoluteFill> : null;
+  const end = scene.role === "end" ? interpolate(local, [0, 0.4], [0, 0.5], { extrapolateRight: "clamp" }) : 0;
+  return <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.6) 100%), rgba(0,0,0,${end})` }} />;
 }
 
 const POS: Record<string, React.CSSProperties> = {
@@ -361,11 +330,13 @@ function Footage({ spec, cuts }: { spec: VideoSpec; cuts: FootageCut[] }) {
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: GRADE[look?.grade ?? "natural"] }}>
-        {cuts.map((c, i) => (
-          <Sequence key={i} from={Math.round(c.from * fps)} durationInFrames={Math.max(1, Math.round((c.to - c.from) * fps))} premountFor={fps} name={`clip ${i + 1}`}>
+        {cuts.map((c, i) => {
+          const from = Math.round(c.from * fps);
+          const end = i === cuts.length - 1 ? durationFrames(spec) : Math.round(c.to * fps);
+          return <Sequence key={i} from={from} durationInFrames={Math.max(1, end - from)} premountFor={fps} name={`clip ${i + 1}`}>
             <OffthreadVideo src={c.src} muted trimBefore={Math.round(c.offset * fps)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          </Sequence>
-        ))}
+          </Sequence>;
+        })}
       </AbsoluteFill>
       {flash > 0 && <AbsoluteFill style={{ background: "#fff", opacity: flash }} />}
       {dip > 0 && <AbsoluteFill style={{ background: "#000", opacity: dip }} />}
@@ -411,7 +382,7 @@ function VideoBrand({ voiceLabel, aiLabel }: { voiceLabel?: VoiceoverLayer["labe
     <AbsoluteFill style={{ alignItems: "flex-end", justifyContent: "flex-start", padding: "64px 56px 0 0", pointerEvents: "none" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px 0 6px", borderRadius: 12, background: "rgba(0,0,0,0.35)", opacity: 0.85 }}>
         <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 118, height: 44, objectFit: "contain" }} />
-        {tag && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 10, color: "#fff", fontSize: 20, fontWeight: 700 }}>{tag}</span>}
+        {tag && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 10, color: "#f4dfc8", fontSize: 17, fontWeight: 500 }}>{tag}</span>}
       </div>
     </AbsoluteFill>
   );

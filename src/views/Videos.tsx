@@ -7,7 +7,6 @@ import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
 import { LookPanel } from "./Look";
-import { DealButton } from "./Deal";
 import { EditSequence } from "../video/SequenceEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
@@ -44,8 +43,9 @@ export default function VideosView() {
     setVideos(null); setPlan(null); setError("");
     if (!planId) return;
     Promise.all([reload(planId), api<Plan>(`/plan/${planId}`)]).then(([, p]) => {
+      if (current.current !== p.planId) return;
       setPlan(p);
-      if (synced.current !== planId) { synced.current = planId; void makeAll(p, true); }
+      if (p.offerAccepted && synced.current !== planId) { synced.current = planId; void makeAll(p, true); }
     }).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, reload]);
@@ -60,7 +60,7 @@ export default function VideosView() {
 
   async function makeAll(target: Plan | null = plan, quiet = false) {
     const plan = target;
-    if (!plan) return;
+    if (!plan?.offerAccepted) return;
     setError("");
     const todo = plan.markets.flatMap((m) => m.posts.flatMap((p, index) => (p.removed ? [] : [{ market: m.market, index }])));
     let done = 0;
@@ -106,8 +106,10 @@ export default function VideosView() {
   }
 
   if (!loaded) return <div className="grid h-full place-items-center text-paper/50"><Spinner /></div>;
-  if (!plans.length) return <Empty icon={<Clapperboard />} title="No videos yet" text="Add a song, then press Make videos. Earcut writes the hooks, picks footage and cuts every video to the beat." action={<Button onClick={() => navigate("/songs")}><Sparkles size={16} /> Go to songs</Button>} />;
+  const browseOffers = <Button onClick={() => navigate("/deals")}>Browse brand offers</Button>;
+  if (!plans.length) return <Empty icon={<Clapperboard />} title="Videos start with a brand offer" text="Accept a bid or get your application approved to make campaign videos." action={browseOffers} />;
 
+  const unlocked = !!plan?.offerAccepted;
   const total = plan?.markets.reduce((n, m) => n + m.posts.filter((p) => !p.removed).length, 0) ?? 0;
   const ready = videos?.filter((v) => v.downloadUrl).length ?? 0;
   const rendering = videos?.filter(busyStatus).length ?? 0;
@@ -123,22 +125,26 @@ export default function VideosView() {
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
-          {plan && <DealButton plan={plan} onSaved={(p) => { setPlan(p); void makeAll(p); }} />}
+          {plan?.deal && <span className="text-sm font-semibold text-leaf">{plan.deal.brand}</span>}
           {plan && <MoreMenu items={[
-            ...(videos?.length ? [{ label: "Rebuild all videos", onClick: () => void makeAll(), disabled: !!busy }] : []),
-            ...(videos?.length ? [{ label: "Render all MP4s", onClick: () => void renderAll(), disabled: !needsRender }] : []),
-            { label: "Delete these videos", danger: true, onClick: async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); } },
+            ...(unlocked && videos?.length ? [{ label: "Rebuild all videos", onClick: () => void makeAll(), disabled: !!busy }, { label: "Render all MP4s", onClick: () => void renderAll(), disabled: !needsRender }] : []),
+            { label: "Delete plan and videos", danger: true, onClick: async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); } },
           ]} />}
-          {videos?.length ? <Button onClick={ready ? downloadPack : renderAll} disabled={!ready && !needsRender}><Package size={16} /> {ready ? `Download all (${ready})` : "Render all to download"}</Button>
-            : <Button onClick={() => makeAll()} disabled={!!busy || !plan}><Sparkles size={16} /> Make videos</Button>}
+          {ready > 0 ? <Button onClick={downloadPack}><Package size={16} /> Download all ({ready})</Button>
+            : unlocked && (videos?.length ? <Button onClick={renderAll} disabled={!needsRender}><Package size={16} /> Render all to download</Button>
+              : <Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make videos</Button>)}
         </div>
       </div>
-      {plan && <LookPanel key={plan.planId} plan={plan} footage={footage} onRestyled={(p) => { setPlan(p); if (videos?.length) void makeAll(p); }} />}
+      {plan?.offerAccepted && <LookPanel key={plan.planId} plan={plan} footage={footage} onRestyled={(p) => { setPlan(p); if (videos?.length) void makeAll(p); }} />}
       {error && <p className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        {!videos ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
-          : !videos.length ? <Empty icon={<Clapperboard />} title="Turn the plan into videos" text={`Earcut builds ${total} vertical videos from this plan, each cut to the song's bars with its hook, lyrics and end card. They preview instantly here; render MP4s when you like them.`} action={<Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
+        {(!videos || !plan) && !error ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
+          : !videos ? null : !videos.length ? unlocked
+            ? <Empty icon={<Clapperboard />} title="Make your campaign videos" text={`Earcut builds ${total} vertical videos using your song and the brand's product.`} action={<Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
+            : <Empty icon={<Clapperboard />} title="This plan needs an accepted brand offer" text="Accept a bid or get your application approved to generate campaign videos." action={browseOffers} />
           : (
+            <>
+            {!unlocked && <div className="mb-4 flex flex-wrap items-center gap-3"><p className="text-sm text-paper/60">An accepted brand offer unlocks new videos and renders for this plan.</p>{browseOffers}</div>}
             <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-5">
               {videos.map((v) => {
                 const post = plan?.markets.find((m) => m.market === v.market)?.posts[v.index];
@@ -150,20 +156,21 @@ export default function VideosView() {
                       <p className="flex items-center gap-2 text-[11px] text-paper/50">
                         <MarketBadge code={v.market} small />
                         <span>{post ? `${post.day === 0 ? "Release day" : `D${post.day > 0 ? "+" : ""}${post.day}`} · ${post.time}` : ""}</span>
-                        <span className="ml-auto rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px]" title="Made with AI assistance. Turn on the platform's AI label when you post.">AI</span>
+                        <span className="ml-auto rounded-full bg-[#36271f] px-1.5 py-px text-[9px] text-[#f4dfc8]" title="Made with AI assistance. Turn on the platform's AI label when you post.">AI</span>
                       </p>
                     </figcaption>
-                    <div className="grid min-w-0 grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1.5">
+                    {unlocked ? <div className="grid min-w-0 grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1.5">
                       <EditVideoText video={v} onSaved={updateVideo} />
                       <EditSequence video={v} onSaved={updateVideo} />
                       <RenderBar v={v} onRender={() => renderOne(v)} />
                       <MoreMenu compact items={[{ label: "Delete video", danger: true, onClick: async () => { await api(`/videos/${v.videoId}`, { method: "DELETE" }); setVideos((vs) => vs?.filter((x) => x.videoId !== v.videoId) ?? null); setPlan((p) => p && { ...p, markets: p.markets.map((m) => m.market !== v.market ? m : { ...m, posts: m.posts.map((po, i) => (i === v.index ? { ...po, removed: true } : po)) }) }); } }]} />
-                    </div>
-                    {voiceoverEnabled && (v.template === "green_screen" || post?.angle === "story") && <VoiceoverControl video={v} onGenerated={updateVideo} />}
+                    </div> : v.downloadUrl && <RenderBar v={v} onRender={() => {}} />}
+                    {unlocked && voiceoverEnabled && (v.template === "green_screen" || post?.angle === "story") && <VoiceoverControl video={v} onGenerated={updateVideo} />}
                   </figure>
                 );
               })}
             </div>
+            </>
           )}
       </div>
     </div>

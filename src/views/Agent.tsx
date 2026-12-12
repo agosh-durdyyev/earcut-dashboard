@@ -17,14 +17,14 @@ const SUGGESTIONS = [
 // Composer shortcuts (like a media toolbar): each one drafts a message to finish and send.
 const QUICK: { icon: typeof Sparkles; label: string; draft?: string; to?: string }[] = [
   { icon: Link2, label: "Add song from link", to: "/songs" },
-  { icon: CalendarDays, label: "Make videos", draft: "Make videos for the selected song in English and Romanian, " },
+  { icon: CalendarDays, label: "Prepare a campaign plan", draft: "Prepare a campaign plan for the selected song in English and Romanian, " },
   { icon: Sparkles, label: "Write hooks", draft: "Write 5 hooks for the selected song that " },
   { icon: Palette, label: "Change the look", draft: "Change the look of the selected plan's videos: " },
   { icon: Clapperboard, label: "Open videos", to: "/videos" },
 ];
 const TOOL_LABEL: Record<string, string> = {
   list_songs: "Looked at your songs", get_song: "Read the song", write_hooks: "Wrote hooks", list_plans: "Looked at your plans",
-  get_plan: "Read the plan", create_plan: "Wrote the videos' hooks", update_post: "Updated a post", set_release_date: "Set the release date", set_look: "Changed the video look",
+  get_plan: "Read the plan", create_plan: "Wrote the videos' hooks", update_post: "Updated a post", set_campaign_dates: "Set campaign dates", set_release_date: "Set the release date", set_look: "Changed the video look",
 };
 
 export default function AgentView() {
@@ -65,7 +65,7 @@ export default function AgentView() {
         });
         else if (event === "tool_start") setUi((u) => [...u, { role: "tool", id: data.id, name: data.name, input: data.input, ok: true, result: null, pending: true }]);
         else if (event === "tool_result") {
-          if (["create_plan", "update_post", "set_release_date"].includes(data.name)) changed = true;
+          if (["create_plan", "update_post", "set_campaign_dates"].includes(data.name)) changed = true;
           setUi((u) => u.map((x) => (x.role === "tool" && x.id === data.id ? { ...x, ok: data.ok, result: data.result, pending: false } : x)));
         } else if (event === "error") setUi((u) => [...u, { role: "assistant", text: `Error: ${data.message}` }]);
       });

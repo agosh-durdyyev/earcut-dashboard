@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { BadgeDollarSign, Check, Crown, FileText, Megaphone, Trash2, X } from "lucide-react";
-import { useNavigate } from "react-router";
-import { api, API, type Deal } from "../api";
+import { useNavigate, useSearchParams } from "react-router";
+import { api, API, type CampaignWindow, type Deal } from "../api";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
 import { DealForm, dealReady, emptyDeal } from "./Deal";
+import { PreparePlan } from "./PreparePlan";
 
 type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string };
 type Application = { applicationId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
@@ -13,6 +14,7 @@ type Offer = {
   offerId: string; deal: Deal; details: Details; budget: string | null; amount: number | null; currency: string; status: string; brandName: string;
   mine: boolean; bid: boolean; targetName: string | null; acceptedName: string | null; acceptedByMe: boolean; planId: string | null; invoice: boolean;
   myApplication: { status: string; note: string | null } | null; applications: Application[];
+  campaign: CampaignWindow | null; artistPaidAt: string | null;
 };
 
 const money = (o: Offer) => (o.amount !== null ? `${o.currency} ${o.amount.toLocaleString("en")}` : o.budget ?? "Budget on request");
@@ -29,6 +31,8 @@ async function downloadInvoice(offerId: string) {
 
 // Brand owners post offers or bid for premium artists; artists apply, accept bids and download invoices.
 export default function DealsView({ role = "artist" }: { role?: "artist" | "brand" }) {
+  const [params, setParams] = useSearchParams();
+  const campaignsOnly = role === "artist" && params.get("view") === "campaigns";
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => api<{ offers: Offer[] }>("/offers").then((r) => setOffers(r.offers)).catch((e) => setError(e.message)), []);
@@ -54,21 +58,26 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
               : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No offers yet" text="Post your first offer above." /></div>}
           </section>
         </> : <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Artist offers">
+            <Button variant={campaignsOnly ? "ghost" : "soft"} onClick={() => setParams({})}>Browse offers</Button>
+            <Button variant={campaignsOnly ? "soft" : "ghost"} onClick={() => setParams({ view: "campaigns" })}>Your campaigns</Button>
+          </div>
           {won.length > 0 && <section>
-            <h2 className="text-xl font-bold">Your deals</h2>
+            <h2 className="text-xl font-bold">Your paid partnerships</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">{won.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
           </section>}
-          {bids.length > 0 && <section>
+          {campaignsOnly && !won.length && <Empty icon={<BadgeDollarSign />} title="No campaigns yet" text="Accept a direct bid or apply for an open offer to get started." action={<Button onClick={() => setParams({})}>Browse offers</Button>} />}
+          {!campaignsOnly && bids.length > 0 && <section>
             <h2 className="flex items-center gap-2 text-xl font-bold"><Crown size={20} className="text-leaf" /> Bids for you</h2>
             <p className="mt-1 text-sm text-paper/55">Brands bid for premium artists. Highest first; accept the one that suits you.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">{bids.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
           </section>}
-          <section>
+          {!campaignsOnly && <section>
             <h2 className="text-xl font-bold">Open offers</h2>
             <p className="mt-1 text-sm text-paper/55">Apply with one of your songs. The brand approves or declines.</p>
             {open.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2">{open.map((o) => <ArtistOffer key={o.offerId} offer={o} onChange={load} />)}</div>
               : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No open offers right now" text="When a brand posts an offer, it shows up here." /></div>}
-          </section>
+          </section>}
         </>}
       </div>
     </div>
@@ -89,6 +98,14 @@ function Terms({ o }: { o: Offer }) {
   );
 }
 
+function CampaignStatus({ o }: { o: Offer }) {
+  return <div className="space-y-1 text-xs text-paper/65">
+    <p className="font-semibold text-leaf">Paid partnership</p>
+    {o.campaign && <p>Campaign dates {o.campaign.start} – {o.campaign.end}</p>}
+    <p>{o.artistPaidAt ? `Artist payment recorded on ${new Date(o.artistPaidAt).toLocaleDateString()}` : "Artist payment pending"}</p>
+  </div>;
+}
+
 function OfferHead({ o }: { o: Offer }) {
   return (
     <div className="flex gap-4">
@@ -105,15 +122,22 @@ function OfferHead({ o }: { o: Offer }) {
 }
 
 function ArtistOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
-  const { plans, setPlanId } = useStudio();
+  const { plans, songs, setPlanId, refresh } = useStudio();
   const go = useNavigate();
-  const [planId, setPick] = useState(plans[0]?.planId ?? "");
+  const available = plans.filter((p) => p.songId && !p.offerAccepted);
+  const [picked, setPick] = useState("");
+  const planId = available.some((p) => p.planId === picked) ? picked : available[0]?.planId ?? "";
+  const [preparing, setPreparing] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function apply() {
     setBusy(true); setError("");
-    try { await api(`/offers/${o.offerId}/apply`, { method: "POST", body: JSON.stringify({ planId, note }) }); onChange(); }
+    try {
+      const { result } = await api<{ result: string }>(`/offers/${o.offerId}/apply`, { method: "POST", body: JSON.stringify({ planId, note }) });
+      if (result === "accepted") await refresh();
+      onChange();
+    }
     catch (e) { setError((e as Error).message); }
     setBusy(false);
   }
@@ -124,29 +148,45 @@ function ArtistOffer({ offer: o, onChange }: { offer: Offer; onChange(): void })
       <Terms o={o} />
       <div className="mt-3 border-t border-white/[0.06] pt-3">
         {o.acceptedByMe ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 text-sm font-semibold text-leaf"><Check size={14} /> Deal on</span>
-            <Button variant="soft" onClick={() => { if (o.planId) setPlanId(o.planId); go("/videos"); }}>See the videos</Button>
-            {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Invoice</Button>}
+          <div className="space-y-3">
+            <CampaignStatus o={o} />
+            <div className="flex flex-wrap items-center gap-2">
+              {o.planId && <>
+                <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/videos"); }}>Campaign videos</Button>
+                <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/calendar"); }}>Schedule posts</Button>
+              </>}
+              {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Proforma invoice</Button>}
+            </div>
           </div>
         ) : app && !o.bid ? (
           <p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p>
-        ) : plans.length ? (
+        ) : songs.length ? (
           <div className="space-y-2">
-            <Select label="Song" value={planId} onChange={setPick} className="w-full">{plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title}</option>)}</Select>
-            {!o.bid && <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="A note to the brand (optional)" className={FIELD} />}
-            <Button onClick={apply} disabled={busy || !planId} className="w-full">{busy ? <Spinner /> : o.bid ? "Accept this bid" : "Apply"}</Button>
+            {!!available.length && <>
+              <Select label="Song" value={planId} onChange={setPick} className="w-full">{available.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}</Select>
+              {!o.bid && <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="A note to the brand (optional)" className={FIELD} />}
+              <Button onClick={apply} disabled={busy || !planId} className="w-full">{busy ? <Spinner /> : o.bid ? "Accept this bid" : "Apply"}</Button>
+            </>}
+            <Button variant="soft" onClick={() => setPreparing(true)}>Prepare a plan for this offer</Button>
           </div>
-        ) : <p className="text-xs text-paper/50">Make videos for a song first, then apply.</p>}
+        ) : <Button variant="soft" onClick={() => go("/songs")}>Add a released song</Button>}
         {error && <p className="mt-2 text-xs text-[#f0a3ad]">{error}</p>}
       </div>
+      {preparing && <PreparePlan onClose={() => setPreparing(false)} onSaved={setPick} />}
     </article>
   );
 }
 
 function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
   const [busy, setBusy] = useState("");
-  async function decide(id: string, d: "approve" | "reject") { setBusy(id); await api(`/applications/${id}/${d}`, { method: "POST" }).catch(() => {}); setBusy(""); onChange(); }
+  const [confirmPayment, setConfirmPayment] = useState(false);
+  const [error, setError] = useState("");
+  async function act(key: string, path: string) {
+    setBusy(key); setError("");
+    try { await api(path, { method: "POST" }); setConfirmPayment(false); onChange(); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(""); }
+  }
   async function withdraw() { await api(`/offers/${o.offerId}`, { method: "DELETE" }).catch(() => {}); onChange(); }
   const pending = o.applications.filter((a) => a.status === "pending");
   return (
@@ -167,18 +207,26 @@ function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) 
               {a.note && <span className="w-full text-xs text-paper/55">“{a.note}”</span>}
               <span className="ml-auto flex items-center gap-2">
                 {a.status === "pending" && o.status === "open" ? <>
-                  <Button variant="soft" onClick={() => decide(a.applicationId, "reject")} disabled={!!busy}><X size={14} /> Decline</Button>
-                  <Button onClick={() => decide(a.applicationId, "approve")} disabled={!!busy}>{busy === a.applicationId ? <Spinner /> : <Check size={14} />} Approve</Button>
+                  <Button variant="soft" onClick={() => act(a.applicationId, `/applications/${a.applicationId}/reject`)} disabled={!!busy}><X size={14} /> Decline</Button>
+                  <Button onClick={() => act(a.applicationId, `/applications/${a.applicationId}/approve`)} disabled={!!busy}>{busy === a.applicationId ? <Spinner /> : <Check size={14} />} Approve</Button>
                 </> : <span className={`text-xs ${a.status === "approved" ? "text-leaf" : "text-paper/45"}`}>{a.status}</span>}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
-        {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Invoice (PDF)</Button>}
+      {o.status === "accepted" && <div className="mt-3 border-t border-white/[0.06] pt-3"><CampaignStatus o={o} /></div>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Proforma invoice</Button>}
+        {o.status === "accepted" && !o.artistPaidAt && !confirmPayment && <Button variant="soft" onClick={() => setConfirmPayment(true)}>Record artist payment</Button>}
         {o.status === "open" && <button onClick={withdraw} className="ml-auto flex items-center gap-1 text-xs text-paper/50 hover:text-paper"><Trash2 size={13} /> Withdraw</button>}
       </div>
+      {confirmPayment && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white/[0.05] p-3">
+        <p className="flex-1 text-sm text-paper/75">Confirm you’ve already paid the artist outside Earcut.</p>
+        <Button onClick={() => act("payment", `/offers/${o.offerId}/artist-payment`)} disabled={!!busy}>{busy === "payment" ? <Spinner /> : <Check size={14} />} Confirm paid</Button>
+        <Button variant="ghost" onClick={() => setConfirmPayment(false)} disabled={!!busy}>Cancel</Button>
+      </div>}
+      {error && <p role="alert" className="mt-2 text-sm text-[#f0a3ad]">{error}</p>}
     </article>
   );
 }

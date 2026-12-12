@@ -1,24 +1,24 @@
 import { useState } from "react";
-import { Check, Music2, Sparkles, User, X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { useNavigate } from "react-router";
 import { api } from "./api";
 import { useStudio } from "./store";
 import { Button } from "./ui";
 import { UploadForm } from "./views/Songs";
-import { MakeVideos } from "./views/MakeVideos";
 
-// First run: who you are (site read in the background for rich context) -> your song -> pick a look.
+// First run: who you are and which song you want to pitch.
 const KEY = "earcut.onboarded";
-const STEPS = [{ label: "About you", icon: User }, { label: "Your song", icon: Music2 }, { label: "Pick a look", icon: Sparkles }];
+const STEPS = [{ label: "Artist profile" }, { label: "Released song" }];
 
 export function Onboarding() {
   const { songs, loaded, refresh, setSongId } = useStudio();
+  const navigate = useNavigate();
   const [done, setDone] = useState(() => { try { return !!localStorage.getItem(KEY); } catch { return false; } });
   const [step, setStep] = useState(0);
   const [artist, setArtist] = useState("");
   const [site, setSite] = useState("");
   const [socials, setSocials] = useState({ instagram: "", tiktok: "", youtube: "" });
   const [reading, setReading] = useState<"" | "reading" | "done" | "failed">("");
-  const [songId, setNewSong] = useState<string>();
 
   const finish = () => { try { localStorage.setItem(KEY, "1"); } catch { /* ignore */ } setDone(true); };
   if (done || !loaded || (songs.length > 0 && step === 0)) return null;
@@ -42,8 +42,6 @@ export function Onboarding() {
     setStep(1);
   }
 
-  if (step === 2 && songId) return <MakeVideos songId={songId} onClose={finish} />;
-
   return (
     <div role="dialog" aria-modal aria-label="Welcome to Earcut" className="fixed inset-0 z-30 grid place-items-center bg-black/70 p-4">
       <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-panel p-6 shadow-2xl ring-1 ring-white/10 sm:p-8">
@@ -62,7 +60,7 @@ export function Onboarding() {
 
         {step === 0 && (
           <form onSubmit={aboutYou} className="space-y-5">
-            <div><h2 className="text-2xl font-bold">Let's make your first videos</h2><p className="mt-1 text-sm text-paper/60">Tell us who you are. Add your site or Linktree and socials. We read them for shows, releases and style, so the videos sound like you.</p></div>
+            <div><h2 className="text-2xl font-bold">Set up your artist profile</h2><p className="mt-1 text-sm text-paper/60">Add an artist name, website or socials to help Earcut match your campaign videos to your style.</p></div>
             <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist name</span>
               <input value={artist} onChange={(e) => setArtist(e.target.value)} autoFocus placeholder="e.g. The Motans" className="min-h-11 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
             <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Website or Linktree</span>
@@ -75,17 +73,17 @@ export function Onboarding() {
             </div>
             <div className="flex items-center justify-between gap-3">
               <button type="button" onClick={() => setStep(1)} className="text-sm text-paper/55 hover:text-paper">Skip this</button>
-              <Button type="submit" className="min-h-11 px-6">Next</Button>
+              <Button type="submit" className="min-h-11 px-6">Choose a released song</Button>
             </div>
           </form>
         )}
 
         {step === 1 && (
           <div className="space-y-4">
-            <div><h2 className="text-2xl font-bold">Add your song</h2>
-              <p className="mt-1 text-sm text-paper/60"><span className="font-semibold text-leaf">Best:</span> upload the official music video. We cut the shorts from your real footage, in sync with the singing.</p></div>
-            {reading && <p className="text-xs text-paper/50">{reading === "reading" ? "Reading your website in the background…" : reading === "done" ? "Got your shows, releases and style." : "We couldn't read the website. You can fill it in later in Brand kit."}</p>}
-            <div className="-mx-4 sm:-mx-8"><UploadForm bare onDone={async (id) => { await refresh(); setSongId(id); setNewSong(id); setStep(2); }} /></div>
+            <div><h2 className="text-2xl font-bold">Add a released song</h2>
+              <p className="mt-1 text-sm text-paper/60">Use a track you have permission to pair with a brand’s product.</p></div>
+            {reading && <p className="text-xs text-paper/50">{reading === "reading" ? "Reading your website…" : reading === "done" ? "Artist profile saved." : "We couldn't read the website."}</p>}
+            <div className="-mx-4 sm:-mx-8"><UploadForm bare onDone={async (id) => { await refresh(); setSongId(id); finish(); navigate("/deals"); }} /></div>
           </div>
         )}
       </div>

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, MessageSquareText, Music2, Palette } from "lucide-react";
+import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, Music2 } from "lucide-react";
 import { switchRole, type User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
-import { MakeVideos } from "./views/MakeVideos";
 import { Onboarding } from "./Onboarding";
 import { ThemeToggle } from "./ThemeToggle";
 import CalendarView from "./views/Calendar";
@@ -15,13 +14,11 @@ import ClipsView from "./views/Clips";
 import DealsView from "./views/Deals";
 
 const NAV = [
+  { to: "/deals", label: "Offers", icon: BadgeDollarSign },
   { to: "/songs", label: "Songs", icon: Music2 },
   { to: "/clips", label: "Clips", icon: Film },
   { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/deals", label: "Deals", icon: BadgeDollarSign },
-  { to: "/agent", label: "Agent", icon: MessageSquareText },
-  { to: "/brand", label: "Brand kit", icon: Palette },
 ];
 const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers" };
 
@@ -71,7 +68,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
           </header>
           <main className="min-h-0 flex-1">
             <Routes>
-              <Route path="/" element={<Navigate to={isBrand ? "/deals" : "/songs"} replace />} />
+              <Route path="/" element={<Navigate to="/deals" replace />} />
               <Route path="/calendar" element={<CalendarView />} />
               <Route path="/agent" element={<AgentView />} />
               <Route path="/songs" element={<SongsView />} />
@@ -79,7 +76,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
               <Route path="/clips" element={<ClipsView />} />
               <Route path="/deals" element={<DealsView role={isBrand ? "brand" : "artist"} />} />
               <Route path="/brand" element={<BrandView />} />
-              <Route path="*" element={<Navigate to="/songs" replace />} />
+              <Route path="*" element={<Navigate to="/deals" replace />} />
             </Routes>
           </main>
         </div>
@@ -88,27 +85,26 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
   );
 }
 
-// The same four steps as the landing page, always visible: where you are and what comes next.
 function Steps() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const go = useNavigate();
-  const { songs, plans, songId } = useStudio();
-  const [making, setMaking] = useState(false);
+  const { songs, plans } = useStudio();
   const at = pathname.split("/")[1];
+  const campaignView = new URLSearchParams(search).get("view") === "campaigns";
   const steps = [
-    { n: 1, label: "Add your song", done: songs.length > 0, active: at === "songs", onClick: () => go("/songs") },
-    { n: 2, label: "Pick a look", done: plans.length > 0, active: false, onClick: () => (songs.length ? setMaking(true) : go("/songs")) },
-    { n: 3, label: "Get videos", done: false, active: at === "videos", onClick: () => go("/videos") },
-    { n: 4, label: "Edit and post", done: false, active: at === "calendar", onClick: () => go("/calendar") },
+    { n: 1, label: "Add a released song", done: songs.length > 0, active: at === "songs", onClick: () => go("/songs") },
+    { n: 2, label: "Agree on an offer", done: plans.some((p) => p.offerAccepted), active: at === "deals" && !campaignView, onClick: () => go("/deals") },
+    { n: 3, label: "Campaign videos", done: false, active: at === "videos", onClick: () => go("/videos") },
+    { n: 4, label: "Schedule and post", done: false, active: at === "calendar", onClick: () => go("/calendar") },
+    { n: 5, label: "Invoice and payment", done: false, active: at === "deals" && campaignView, onClick: () => go("/deals?view=campaigns") },
   ];
   const next = steps.find((s) => !s.done);
   return (
-    <>
-      <ol className="flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-1.5 text-sm">
+      <ol aria-label="Campaign steps" className="flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-1.5 text-sm">
         {steps.map((s, i) => (
           <li key={s.n} className="flex shrink-0 items-center gap-1">
             {i > 0 && <span className="h-px w-3 bg-white/15 sm:w-6" aria-hidden />}
-            <button onClick={s.onClick} aria-current={s.active ? "step" : undefined}
+            <button onClick={s.onClick} aria-label={s.label} aria-current={s.active ? "step" : undefined}
               className={`flex min-h-9 items-center gap-2 rounded-full px-2.5 transition sm:px-3 ${s.active ? "bg-paper text-ink" : s === next ? "bg-leaf/20 text-leaf ring-1 ring-leaf/50" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
               <span className={`grid size-5 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-leaf text-ink" : s.active ? "bg-ink text-paper" : "bg-white/10"}`}>{s.done ? <Check size={12} strokeWidth={3} /> : s.n}</span>
               <span className="hidden md:inline">{s.label}</span>
@@ -116,7 +112,5 @@ function Steps() {
           </li>
         ))}
       </ol>
-      {making && <MakeVideos songId={songId} onClose={() => setMaking(false)} />}
-    </>
   );
 }
