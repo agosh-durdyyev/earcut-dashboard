@@ -30,11 +30,11 @@ export function typo(look?: Pick<SpecLook, "font" | "textCase">): Typo {
 }
 export const typoCss = ({ scale: _scale, ...t }: Typo): React.CSSProperties => t;
 
-export type EarcutVideoProps = { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string };
+export type EarcutVideoProps = { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string; audioStart?: number }; // audioStart: where this video starts in the audio file (0 for a pre-cut preview clip)
 
 export const durationFrames = (spec: VideoSpec) => Math.max(1, Math.ceil((spec.song.end - spec.song.start) * spec.format.fps));
 
-export function EarcutVideo({ spec, audioUrl, voiceoverUrl }: EarcutVideoProps) {
+export function EarcutVideo({ spec, audioUrl, voiceoverUrl, audioStart }: EarcutVideoProps) {
   const { fps } = spec.format;
   const time = useCurrentFrame() / fps;
   const voice = voiceoverUrl ? spec.voiceover : undefined;
@@ -51,7 +51,7 @@ export function EarcutVideo({ spec, audioUrl, voiceoverUrl }: EarcutVideoProps) 
       <Filter kind={spec.style.filter} />
       {spec.style.look && <GradeOverlay look={spec.style.look} />}
       <VideoBrand voiceLabel={voice?.label} aiLabel={!!spec.style.look?.aiLabel} />
-      {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round(spec.song.start * fps)} volume={volume} />}
+      {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round((audioStart ?? spec.song.start) * fps)} volume={volume} />}
       {voice && voiceoverUrl && (
         <Sequence name="AI voice" from={Math.round(voice.start * fps)} durationInFrames={Math.ceil((voice.end - voice.start) * fps)}>
           <Html5Audio src={voiceoverUrl} playbackRate={voice.rate} volume={0.9} />

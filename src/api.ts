@@ -62,4 +62,4 @@ export const MARKET_COLOR: Record<string, string> = {
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 import type { VideoSpec } from "./video/spec";
-export type Video = { videoId: string; planId: string; market: string; index: number; template: string; status: "draft" | "queued" | "rendering" | "ready" | "failed"; error: string | null; version: number; renderedVersion: number | null; progress: number | null; downloadUrl: string | null; stale: boolean; spec: VideoSpec; audioUrl: string; voiceoverUrl?: string };
+export type Video = { videoId: string; planId: string; market: string; index: number; template: string; status: "draft" | "queued" | "rendering" | "ready" | "failed"; error: string | null; version: number; renderedVersion: number | null; progress: number | null; downloadUrl: string | null; stale: boolean; spec: VideoSpec; audioUrl: string; previewAudioUrl?: string; voiceoverUrl?: string };

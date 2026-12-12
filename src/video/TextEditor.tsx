@@ -105,7 +105,7 @@ function Editor({ video, onSaved, onClose }: { video: Video; onSaved(video: Vide
         </header>
         <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]">
           <div className="mx-auto w-full max-w-36 sm:sticky sm:top-4 sm:col-start-2 sm:row-start-1 sm:max-w-none sm:self-start">
-            <Preview spec={spec} audioUrl={video.audioUrl} voiceoverUrl={video.voiceoverUrl} playerRef={player} />
+            <Preview spec={spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} playerRef={player} />
           </div>
           <div className="space-y-5 sm:col-start-1 sm:row-start-1">
             {groups.filter(({ fields }) => fields.length).map(({ id, label, fields }) => (

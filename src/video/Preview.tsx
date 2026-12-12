@@ -8,8 +8,8 @@ import type { VideoSpec } from "./spec";
 export function Preview({ spec, audioUrl, voiceoverUrl, autoPlay, controls = true, playerRef, lazyAudio }: { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string; autoPlay?: boolean; controls?: boolean; playerRef?: Ref<PlayerRef>; lazyAudio?: boolean }) {
   const [armed, setArmed] = useState(!lazyAudio);
   return (
-    <div onPointerDownCapture={() => setArmed(true)} onKeyDownCapture={() => setArmed(true)} onFocusCapture={() => setArmed(true)}>
-      <Player ref={playerRef} component={EarcutVideo} inputProps={{ spec, audioUrl: armed ? audioUrl : undefined, voiceoverUrl: armed ? voiceoverUrl : undefined }} durationInFrames={durationFrames(spec)} fps={spec.format.fps}
+    <div onPointerDownCapture={() => setArmed(true)} onKeyDownCapture={() => setArmed(true)} >
+      <Player ref={playerRef} component={EarcutVideo} inputProps={{ spec, audioUrl: armed ? audioUrl : undefined, voiceoverUrl: armed ? voiceoverUrl : undefined, audioStart: audioUrl && /[?&]from=/.test(audioUrl) ? 0 : undefined }} durationInFrames={durationFrames(spec)} fps={spec.format.fps}
         compositionWidth={spec.format.width} compositionHeight={spec.format.height} controls={controls} autoPlay={autoPlay} loop clickToPlay numberOfSharedAudioTags={lazyAudio ? 0 : 5}
         style={{ width: "100%", aspectRatio: "9 / 16", borderRadius: 18, overflow: "hidden", background: "#111" }} acknowledgeRemotionLicense />
     </div>

@@ -216,7 +216,7 @@ function Editor({ item, release, planId, onClose, onSave }: { item: Item; releas
         <button onClick={onClose} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        {video ? <div className="mx-auto w-56 space-y-2"><Preview spec={video.spec} audioUrl={video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
+        {video ? <div className="mx-auto w-56 space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
           : <Button variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
         {videoError && <p className="text-sm text-[#f0a3ad]">{videoError}</p>}
         <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Hook (first on-screen line)</span>

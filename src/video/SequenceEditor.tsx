@@ -82,7 +82,7 @@ function SequenceDialog({ video, onClose, onSaved }: { video: Video; onClose(): 
   return (
     <div role="dialog" aria-modal aria-label="Edit sequence" className="fixed inset-0 z-30 grid place-items-center bg-black/70 p-4" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="flex max-h-[94vh] w-full max-w-5xl flex-col gap-5 overflow-y-auto rounded-3xl border border-white/10 bg-panel p-6 md:flex-row">
-        <div className="mx-auto w-full max-w-[260px] shrink-0"><Preview spec={draft} audioUrl={video.audioUrl} voiceoverUrl={video.voiceoverUrl} playerRef={player} /></div>
+        <div className="mx-auto w-full max-w-[260px] shrink-0"><Preview spec={draft} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} playerRef={player} /></div>
         <div className="min-w-0 flex-1 space-y-4">
           <div className="flex items-center"><h2 className="text-xl font-bold">Edit sequence</h2>
             <button onClick={onClose} disabled={!!busy} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button></div>
