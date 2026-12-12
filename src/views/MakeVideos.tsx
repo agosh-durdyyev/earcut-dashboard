@@ -11,13 +11,13 @@ import { DealForm, dealReady, emptyDeal } from "./Deal";
 // and directs the look; the Videos tab then builds every video automatically.
 
 export function MakeVideos({ onClose, songId: initial }: { onClose(): void; songId?: string }) {
-  const { songs, markets, footage, songId: selected, setPlanId, refresh } = useStudio();
+  const { songs, markets, footage, aiVideo, songId: selected, setPlanId, refresh } = useStudio();
   const navigate = useNavigate();
   const [songId, setSongId] = useState(initial ?? selected ?? songs[0]?.songId ?? "");
   const languages = Object.keys(markets);
   const [chosen, setChosen] = useState<string[]>(languages.length ? languages : ["EN", "RO"]);
   const [count, setCount] = useState(5);
-  const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "clips" }));
+  const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: aiVideo ? "ai" : footage ? "footage" : "clips" }));
   const [deal, setDeal] = useState<Deal | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -71,7 +71,8 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
               : !footage && <div className="mb-2 rounded-xl bg-[#C84B5C]/12 px-3 py-2.5 text-xs text-[#f0c2c8]">
                   No footage yet, so the videos would be plain colour. Add the <button type="button" className="font-semibold underline" onClick={() => { onClose(); navigate("/songs"); }}>music video</button> or <button type="button" className="font-semibold underline" onClick={() => { onClose(); navigate("/clips"); }}>your clips</button> first.
                 </div>}
-            <BriefPicker value={brief} onChange={setBrief} footage={footage} /></div>
+            <BriefPicker value={brief} onChange={setBrief} footage={footage} />
+            {brief.background === "ai" && <p className="mt-2 text-xs text-paper/55">We make 4 AI shots from your lyrics once for this song (~$1.60, a couple of minutes). Videos start with stock footage and switch to the AI shots when they're ready; reopen Videos to see them.</p>}</div>
 
 
           {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}

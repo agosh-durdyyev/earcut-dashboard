@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Clapperboard, Music2, Pause, Play, Plus, Sparkles, Upload, X } from "lucide-react";
+import { Music2, Pause, Play, Plus, Sparkles, Upload, X } from "lucide-react";
 import { api, API, ApiError, fmtTime, type Song } from "../api";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
 import { readTags } from "../tags";
-import { MakeVideos } from "./MakeVideos";
 
 export default function SongsView() {
   const { songs, songId, setSongId, refresh, loaded } = useStudio();
@@ -145,7 +144,6 @@ function SongDetail({ id }: { id: string }) {
   const [hook, setHook] = useState<{ start: number; end: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [making, setMaking] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: "move" | "start" | "end"; x: number; start: number; end: number } | null>(null);
@@ -201,8 +199,6 @@ function SongDetail({ id }: { id: string }) {
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-full min-w-0 sm:w-auto sm:flex-1"><h2 className="text-3xl font-extrabold tracking-tight wrap-anywhere">{song.title ?? "Untitled"}</h2><p className="text-paper/60 wrap-anywhere">{song.artist}</p></div>
         <Button variant="soft" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
-        <Button onClick={() => setMaking(true)}><Clapperboard size={16} /> Make videos</Button>
-        {making && <MakeVideos songId={id} onClose={() => setMaking(false)} />}
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -338,7 +334,7 @@ function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
   }, [running, song.songId, onChange]);
   async function start() {
     setError("");
-    try { await api(`/songs/${song.songId}/ai-shots`, { method: "POST", body: JSON.stringify({ count: 8 }) }); onChange({ ...song, aiShotsState: { state: "running", done: 0, total: 8 } }); }
+    try { await api(`/songs/${song.songId}/ai-shots`, { method: "POST", body: JSON.stringify({ count: 4 }) }); onChange({ ...song, aiShotsState: { state: "running", done: 0, total: 4 } }); }
     catch (e) { setError((e as Error).message); }
   }
   const shots = song.aiShots ?? [];
@@ -347,11 +343,11 @@ function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">AI shots</p>
-          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}… (a few minutes)` : st?.state === "failed" ? `Failed: ${st.error}` : shots.length ? "Your videos are cut from these. A shot made for a line plays while it is sung." : "8 short shots written from your lyrics, generated for this song. Every video uses them."}</p>
+          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}… (a few minutes)` : st?.state === "failed" ? `Failed: ${st.error}` : shots.length ? "Your videos are cut from these. A shot made for a line plays while it is sung." : "4 short shots written from your lyrics, made once for this song. Every video of the song reuses them."}</p>
           {error && <p className="mt-1 text-xs text-[#f0a3ad]">{error}</p>}
         </div>
         {aiVideo
-          ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Generate new shots" : "Generate 8 shots"} <span className="text-xs opacity-70">~$5</span></>}</Button>
+          ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Regenerate" : "Generate 4 shots"} <span className="text-xs opacity-70">~$1.60</span></>}</Button>
           : <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-paper/60">AI video isn't connected yet</span>}
       </div>
       {running && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-leaf transition-all" style={{ width: `${Math.max(5, (st!.done / st!.total) * 100)}%` }} /></div>}

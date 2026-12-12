@@ -1,3 +1,4 @@
+import { useStudio } from "../store";
 import { useState } from "react";
 import { Clapperboard, Palette, RefreshCw, Sparkles, Wand2, X } from "lucide-react";
 import { api, type Brief, type Direction, type Plan } from "../api";
@@ -31,6 +32,7 @@ export const optionLabel = (key: string, value: string) => OPTIONS.find((o) => o
 export const defaultBrief = (): Brief => ({ vibe: "auto", font: "auto", lyricStyle: "auto", grade: "auto", pace: "auto", caption: "auto", background: "footage", aiLabel: false });
 
 export function BriefPicker({ value, onChange, footage }: { value: Brief; onChange(b: Brief): void; footage: boolean }) {
+  const { aiVideo } = useStudio();
   const [more, setMore] = useState(false);
   const set = (patch: Partial<Brief>) => onChange({ ...value, ...patch });
   const fixed = OPTIONS.filter((o) => value[o.key] !== "auto").length;
@@ -56,11 +58,11 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-paper/50">Background</span>
-        {(["footage", "clips"] as const).map((b) => (
+        {([...(aiVideo ? ["ai"] : []), "footage", "clips"] as Brief["background"][]).map((b) => (
           <button key={b} type="button" onClick={() => set({ background: b })} aria-pressed={value.background === b} disabled={b === "footage" && !footage}
             title={b === "footage" && !footage ? "Stock footage isn't connected yet" : undefined}
             className={`min-h-9 rounded-xl px-3 text-sm font-medium transition disabled:opacity-40 ${value.background === b ? "bg-leaf text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>
-            {b === "footage" ? "Stock footage" : "My clips"}
+            {b === "ai" ? "AI shots (~$1.60 once per song)" : b === "footage" ? "Stock footage" : "My clips"}
           </button>
         ))}
       </div>
