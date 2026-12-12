@@ -228,7 +228,7 @@ function Lyrics({ layer, spec, scene }: { layer: Extract<Layer, { type: "lyrics"
     const size = Math.min(210, 1500 / Math.max(4, word.text.length)) * ty.scale;
     const tilt = ((w * 37 + i * 11) % 9) - 4;
     return (
-      <AbsoluteFill style={{ ...place, ...POS.center }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: "120px 130px 0 90px" }}>
         <div style={{ ...typoCss(ty), fontSize: size, lineHeight: 1, textAlign: "center", color: w % 2 ? accent : "#fff", transform: `scale(${0.55 + 0.45 * pop}) rotate(${tilt * (1 - pop * 0.5)}deg)`, opacity: Math.min(1, pop * 1.4), filter: shadow, maxWidth: 880, overflowWrap: "anywhere" }}>
           {word.text}
         </div>
