@@ -14,7 +14,7 @@ export const VIBES: Vibe[] = [
   { id: "cinematic", name: "Cinematic", line: "Slow cuts, film grain", bg: "linear-gradient(160deg,#1b1a17,#5a4a35 55%,#c9a46a)", font: "editorial", textCase: "none" },
   { id: "hype", name: "Hype", line: "Fast cuts, big words", bg: "linear-gradient(160deg,#1a0b2e,#e3236b 55%,#ffcf3a)", font: "condensed", textCase: "upper" },
   { id: "dreamy", name: "Dreamy", line: "Soft glow, word by word", bg: "linear-gradient(160deg,#2c2440,#b28fd6 55%,#ffd9ec)", font: "editorial", textCase: "lower" },
-  { id: "raw", name: "Raw UGC", line: "Phone-shot feel", bg: "linear-gradient(160deg,#202020,#4f5b4a 55%,#a9b59c)", font: "bold", textCase: "lower" },
+  { id: "raw", name: "Raw", line: "Phone-shot feel", bg: "linear-gradient(160deg,#202020,#4f5b4a 55%,#a9b59c)", font: "bold", textCase: "lower" },
   { id: "retro", name: "Retro VHS", line: "Scanlines, zoom hits", bg: "linear-gradient(160deg,#25122b,#e0673b 55%,#38c9c0)", font: "marker", textCase: "none" },
   { id: "dark", name: "Dark", line: "Black and white, flashes", bg: "linear-gradient(160deg,#050505,#3a3a3a 55%,#bdbdbd)", font: "condensed", textCase: "upper" },
 ];
