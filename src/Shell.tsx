@@ -5,6 +5,7 @@ import { switchRole, type User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { MakeVideos } from "./views/MakeVideos";
 import { Onboarding } from "./Onboarding";
+import { ThemeToggle } from "./ThemeToggle";
 import CalendarView from "./views/Calendar";
 import AgentView from "./views/Agent";
 import SongsView from "./views/Songs";
@@ -55,6 +56,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
             ))}
           </div>
           <div className="mt-auto flex flex-col items-center gap-3">
+            <ThemeToggle />
             <button onClick={toggleRole} disabled={switching} title={isBrand ? "Switch to the artist Studio" : "Switch to the brand Studio"}
               className="w-12 rounded-xl bg-white/[0.05] px-1 py-2 text-[10px] font-semibold leading-tight text-paper/70 hover:bg-white/10 hover:text-paper disabled:opacity-50 sm:w-16">{isBrand ? "Brand" : "Artist"}<br /><span className="font-normal text-paper/45">switch</span></button>
             {user.picture ? <img src={user.picture} alt="" title={user.email} referrerPolicy="no-referrer" className="h-9 w-9 rounded-full" />
