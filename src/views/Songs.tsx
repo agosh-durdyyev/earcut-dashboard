@@ -57,11 +57,13 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
   const [rights, setRights] = useState(false);
   const [importing, setImporting] = useState(false);
   const platform = /spotify\.com/i.test(link) ? "spotify" : /soundcloud\.com/i.test(link) ? "soundcloud" : /youtu\.?be/i.test(link) ? "youtube" : "";
+  const [linkError, setLinkError] = useState("");
   async function importLink(e: React.FormEvent) {
     e.preventDefault();
-    setImporting(true); setError("");
+    if (platform !== "spotify" && !rights) { setLinkError("Tick “I own the rights to this song” first."); return; }
+    setImporting(true); setLinkError("");
     try {
-      const s = await api<Song>("/analyze-link", { method: "POST", body: JSON.stringify({ url: link, rights, lyrics: lyrics.trim() || undefined }) });
+      const s = await api<Song>("/analyze-link", { method: "POST", body: JSON.stringify({ url: /^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`, rights, lyrics: lyrics.trim() || undefined }) });
       onDone(s.songId);
     } catch (err) {
       const meta = err instanceof ApiError ? (err.data.metadata as { title?: string; artist?: string; lyrics?: string } | undefined) : undefined;
@@ -69,7 +71,7 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
         setTitle(meta.title ?? ""); setArtist(meta.artist ?? "");
         setFilled({ source: "spotify", title: meta.title, artist: meta.artist });
       }
-      setError((err as Error).message);
+      setLinkError((err as Error).message);
       setImporting(false);
     }
   }
@@ -96,34 +98,37 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
       <h2 className="text-2xl font-bold">Add a song</h2>
       <p className="text-sm text-paper/60">We find the beat and the best 15 seconds.</p>
     <form onSubmit={importLink} className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-      <label className="block"><span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-paper/50"><Link2 size={13} /> Paste a YouTube, SoundCloud or Spotify link</span>
+      <label className="block"><span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-paper/50"><Link2 size={13} /> YouTube, SoundCloud or Spotify link</span>
         <div className="flex gap-2">
-          <input value={link} onChange={(e) => setLink(e.target.value)} type="url" inputMode="url" placeholder="https://soundcloud.com/artist/track" className="min-h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-ink px-3 text-base placeholder:text-paper/30" />
-          <Button type="submit" disabled={!link.trim() || importing || (platform !== "spotify" && !rights)}>{importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : "Importing…"}</> : "Import"}</Button>
+          <input value={link} onChange={(e) => setLink(e.target.value)} type="text" inputMode="url" autoComplete="off" placeholder="Paste a link" className="min-h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-ink px-3 text-base placeholder:text-paper/30" />
+          <Button type="submit" disabled={!link.trim() || importing}>{importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : "Importing…"}</> : "Import"}</Button>
         </div></label>
-      {platform === "spotify"
+      {!link.trim() ? null : platform === "spotify"
         ? <p className="text-xs text-paper/50">Spotify gives us the title and artist only. Add the file below.</p>
         : <label className="flex items-start gap-2 text-xs text-paper/60"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-0.5 accent-leaf" />
             I own the rights to this song.</label>}
+      {linkError && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{linkError}</p>}
     </form>
-    <p className="text-center text-xs text-paper/40">or upload the file</p>
+    <p className="text-center text-xs text-paper/40">or</p>
     <form onSubmit={submit} className="space-y-4">
       <label onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void pick(f); }}
-        className={`flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-7 text-center transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-leaf sm:p-10 ${drag ? "border-leaf bg-leaf/10" : "border-white/15 hover:border-white/30"}`}>
+        className={`flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-5 text-center transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-leaf ${drag ? "border-leaf bg-leaf/10" : "border-white/15 hover:border-white/30"}`}>
         <Upload className="text-leaf" />
-        <span className="max-w-full font-semibold wrap-anywhere">{file ? file.name : "Choose an audio file"}</span>
+        <span className="max-w-full font-semibold wrap-anywhere">{file ? file.name : "Drop an audio file"}</span>
         <span className="text-xs text-paper/65">{file ? `${(file.size / 1e6).toFixed(1)} MB` : "MP3, WAV or M4A"}</span>
         <input type="file" aria-label="Choose an audio file" accept="audio/*,.mp3,.wav,.m4a" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
       </label>
+      {(file || filled) && <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
         <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist</span><input value={artist} onChange={(e) => setArtist(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
         {filled && <p className="col-span-full -mt-1 text-xs text-leaf/90">{filled.source === "spotify" ? "Filled in from Spotify. Now add the song file." : filled.source === "tags" ? "Filled in from the file's tags. Edit if needed." : "Guessed from the file name. Check before uploading."}</p>}
       </div>
       <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Lyrics (optional, one line per row)</span>
-        <textarea value={lyrics} onChange={(e) => setLyrics(e.target.value)} rows={5} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base" /></label>
+        <textarea value={lyrics} onChange={(e) => setLyrics(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base" /></label>
       {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
-      <Button type="submit" className="w-full" disabled={!file || busy}>{busy ? <><Spinner /> Analysing…</> : "Analyse song"}</Button>
+      <Button type="submit" className="w-full" disabled={!file || busy}>{busy ? <><Spinner /> Analysing…</> : "Add song"}</Button>
+      </>}
     </form>
     </div>
   );

@@ -82,7 +82,7 @@ export default function CalendarView() {
                 className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base text-paper [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-leaf" />
             </label>
             <div>
-              <p className="mb-2 text-xs font-medium text-paper/50">Markets</p>
+              <p className="mb-2 text-xs font-medium text-paper/50">Languages</p>
               <div className="flex flex-col gap-1">
                 {plan.markets.map((m) => {
                   const on = !hidden.includes(m.market);
@@ -96,12 +96,6 @@ export default function CalendarView() {
                 })}
               </div>
             </div>
-            {plan.markets.some((m) => m.localNote) && (
-              <div className="space-y-2 text-xs text-paper/50">
-                <p className="font-medium">What changed per market</p>
-                {plan.markets.map((m) => <p key={m.market}><MarketBadge code={m.market} small /> {m.localNote}</p>)}
-              </div>
-            )}
           </>
         )}
       </aside>
