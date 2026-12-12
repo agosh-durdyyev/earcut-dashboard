@@ -51,6 +51,7 @@ export function EarcutVideo({ spec, audioUrl, voiceoverUrl, audioStart }: Earcut
       <Filter kind={spec.style.filter} />
       {spec.style.look && <GradeOverlay look={spec.style.look} />}
       <VideoBrand voiceLabel={voice?.label} aiLabel={!!spec.style.look?.aiLabel} />
+      {spec.partner && <PartnerTag brand={spec.partner.brand} />}
       {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round((audioStart ?? spec.song.start) * fps)} volume={volume} />}
       {voice && voiceoverUrl && (
         <Sequence name="AI voice" from={Math.round(voice.start * fps)} durationInFrames={Math.ceil((voice.end - voice.start) * fps)}>
@@ -130,6 +131,7 @@ function LayerView({ layer, spec, scene }: { layer: Layer; spec: VideoSpec; scen
     case "lyrics": return <Lyrics layer={layer} spec={spec} scene={scene} />;
     case "waveform": return spec.footage?.length ? null : <Waveform layer={layer} spec={spec} scene={scene} />; // footage carries the motion
     case "endcard": return <EndCard layer={layer} spec={spec} scene={scene} />;
+    case "product": return <ProductCard layer={layer} scene={scene} />;
   }
 }
 
@@ -411,6 +413,36 @@ function VideoBrand({ voiceLabel, aiLabel }: { voiceLabel?: VoiceoverLayer["labe
         <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 118, height: 44, objectFit: "contain" }} />
         {tag && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 10, color: "#fff", fontSize: 20, fontWeight: 700 }}>{tag}</span>}
       </div>
+    </AbsoluteFill>
+  );
+}
+
+// Brand deal: the product slides in as a card in the lower third, a gentle float, then slides out before the end card.
+function ProductCard({ layer, scene }: { layer: Extract<Layer, { type: "product" }>; scene: Scene }) {
+  const { frame, fps, local } = useTimes(scene);
+  const dur = scene.end - scene.start;
+  const inS = spring({ frame: frame - Math.round(fps * 0.6), fps, config: { damping: 14 } });
+  const out = interpolate(local, [dur - 0.5, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const x = (1 - inS) * 520 + out * 520;
+  const float = Math.sin(local * 2.2) * 6;
+  return (
+    <AbsoluteFill style={{ alignItems: "flex-end", justifyContent: "flex-start", padding: "130px 56px 0 0", pointerEvents: "none" }}>
+      <div style={{ transform: `translate(${x}px, ${float}px) rotate(-2deg)`, display: "flex", alignItems: "center", gap: 18, background: "#fff", color: "#111", borderRadius: 28, padding: 16, paddingRight: 28, maxWidth: 560, boxShadow: "0 18px 50px rgba(0,0,0,0.45)" }}>
+        {layer.image && <Img src={layer.image} style={{ width: 120, height: 120, objectFit: "contain", borderRadius: 16, background: "#f3f3f3" }} />}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 24, fontWeight: 700, color: "#777", textTransform: "uppercase", letterSpacing: 2 }}>{layer.brand}</div>
+          <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1, marginTop: 4 }}>{layer.product}</div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+// Ad disclosure, visible for the whole video.
+function PartnerTag({ brand }: { brand: string }) {
+  return (
+    <AbsoluteFill style={{ alignItems: "flex-start", justifyContent: "flex-start", padding: "70px 0 0 56px", pointerEvents: "none" }}>
+      <div style={{ background: "rgba(0,0,0,0.5)", color: "#fff", fontSize: 24, fontWeight: 700, padding: "8px 16px", borderRadius: 12 }}>Paid partnership · {brand}</div>
     </AbsoluteFill>
   );
 }

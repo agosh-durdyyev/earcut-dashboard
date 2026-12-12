@@ -7,6 +7,7 @@ import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
 import { LookPanel } from "./Look";
+import { DealButton } from "./Deal";
 import { EditSequence } from "../video/SequenceEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
@@ -123,6 +124,7 @@ export default function VideosView() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
           {!!videos?.length && <Button variant="soft" onClick={() => makeAll()} disabled={!!busy || !plan}><RefreshCw size={16} /> Rebuild</Button>}
+          {plan && <DealButton plan={plan} onSaved={(p) => { setPlan(p); void makeAll(p); }} />}
           {plan && <DeleteButton label="Delete all" onConfirm={async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); }} />}
           {!!videos?.length && <Button variant="soft" onClick={renderAll} disabled={!needsRender}><Film size={16} /> Render all MP4s</Button>}
           {videos?.length ? <Button onClick={downloadPack} disabled={!ready}><Package size={16} /> Download pack{ready ? ` (${ready})` : ""}</Button>

@@ -51,7 +51,7 @@ export type Post = { day: number; time: string; template: string; hook: string; 
 export type MarketPlan = { market: string; name: string; language: string; tz: string; localNote: string; posts: Post[] };
 export type Brief = { vibe: string; font: string; lyricStyle: string; grade: string; pace: string; background: "footage" | "clips" | "gradient"; caption?: string; aiLabel?: boolean; footageNotes?: string };
 export type Direction = { id: string; vibe: string; font: string; lyricStyle: string; grade: string; pace: string; transition: string; textCase: string; caption?: string; vignette: number; background: "footage" | "clips" | "gradient"; shots: { concept: string; query: string }[]; rationale: string };
-export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[]; brief?: Brief; direction?: Direction };
+export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[]; brief?: Brief; direction?: Direction; deal?: Deal };
 export type PlanSummary = { planId: string; songId?: string; song: { artist: string; title: string }; markets: string[]; releaseDate?: string; createdAt: string };
 export type ArtistDetails = Partial<Record<"genre" | "bio" | "spotifyUrl" | "pressKitUrl" | "socialLinks" | "audience" | "contentThemes" | "avoid" | "campaignTrack" | "campaignGoal" | "campaignLink", string>>;
 export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string; facts?: string; details?: ArtistDetails };
@@ -64,3 +64,5 @@ export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor
 
 import type { VideoSpec } from "./video/spec";
 export type Video = { videoId: string; planId: string; market: string; index: number; template: string; status: "draft" | "queued" | "rendering" | "ready" | "failed"; error: string | null; version: number; renderedVersion: number | null; progress: number | null; downloadUrl: string | null; stale: boolean; spec: VideoSpec; audioUrl: string; previewAudioUrl?: string; voiceoverUrl?: string };
+
+export type Deal = { brand: string; product: string; brief: string; cta: string; image?: string };

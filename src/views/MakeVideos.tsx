@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Sparkles, X } from "lucide-react";
-import { api, MARKET_COLOR, type Brief, type Plan } from "../api";
+import { api, MARKET_COLOR, type Brief, type Plan, type Deal } from "../api";
 import { useStudio } from "../store";
 import { Button, Select, Spinner } from "../ui";
 import { BriefPicker, defaultBrief } from "./Look";
+import { DealForm, dealReady, emptyDeal } from "./Deal";
 
 // One dialog to go from a song to videos: language(s), how many, and the look. Claude writes the hooks
 // and directs the look; the Videos tab then builds every video automatically.
@@ -17,13 +18,14 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
   const [chosen, setChosen] = useState<string[]>(languages.length ? languages : ["EN", "RO"]);
   const [count, setCount] = useState(5);
   const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "clips" }));
+  const [deal, setDeal] = useState<Deal | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function create() {
     setBusy(true); setError("");
     try {
-      const p = await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: count, brief }) });
+      const p = await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: count, brief, deal: dealReady(deal) ? deal : undefined }) });
       await refresh();
       setPlanId(p.planId);
       navigate("/videos");
@@ -55,6 +57,12 @@ export function MakeVideos({ onClose, songId: initial }: { onClose(): void; song
                 <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)}
                   className={`min-h-10 w-11 rounded-xl text-sm font-semibold ${count === n ? "bg-paper text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>{n}</button>
               ))}</div></div>
+          </div>
+
+          <div>
+            <button type="button" onClick={() => setDeal(deal ? null : emptyDeal())} aria-expanded={!!deal}
+              className={`mb-2 min-h-9 rounded-xl px-3 text-sm font-medium transition ${deal ? "bg-leaf text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>{deal ? "✓ Brand deal" : "+ Brand deal (optional)"}</button>
+            {deal && <DealForm value={deal} onChange={setDeal} />}
           </div>
 
           <div><p className="mb-1.5 text-xs font-medium text-paper/50">Look</p>

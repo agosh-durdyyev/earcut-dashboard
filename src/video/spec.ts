@@ -16,7 +16,8 @@ export type Layer =
   | { id: string; type: "reply"; username: string; comment: string }
   | { id: string; type: "lyrics"; lines: Line[]; position: "center" | "bottom" }
   | { id: string; type: "waveform"; peaks: number[] }
-  | { id: string; type: "endcard"; title: string; artist: string; cta: string };
+  | { id: string; type: "endcard"; title: string; artist: string; cta: string }
+  | { id: string; type: "product"; image?: string; brand: string; product: string };
 export type Scene = { id: string; role: "hook" | "body" | "end"; start: number; end: number; layers: Layer[] };
 export type VideoSpec = {
   version: number;
@@ -30,6 +31,7 @@ export type VideoSpec = {
   brandPalette?: [string, string, string];
   footage?: FootageCut[]; // background clips on the video timeline, cut on the beat
   credits?: { author: string; page: string }[];
+  partner?: { brand: string }; // paid partnership: shown as a tag for the whole video
   label: "ai_assisted";
   market?: string;
   source?: { hook: string; caption: string; template: string; look?: string; visuals?: string }; // the post (and look) this was built from; a change triggers a new version
