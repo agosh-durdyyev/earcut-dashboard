@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Clapperboard, Link2, Music2, Pause, Play, Sparkles, Upload } from "lucide-react";
+import { Clapperboard, Music2, Pause, Play, Plus, Sparkles, Upload, X } from "lucide-react";
 import { api, API, ApiError, fmtTime, type Song } from "../api";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
@@ -97,37 +97,37 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
     <div className="mx-auto w-full max-w-xl min-w-0 space-y-4 p-4 sm:p-8">
       <h2 className="text-2xl font-bold">Add a song</h2>
       <p className="text-sm text-paper/60">We find the beat and the best 15 seconds.</p>
-    <form onSubmit={importLink} className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-      <label className="block"><span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-paper/50"><Link2 size={13} /> YouTube, SoundCloud or Spotify link</span>
-        <div className="flex gap-2">
-          <input value={link} onChange={(e) => setLink(e.target.value)} type="text" inputMode="url" autoComplete="off" placeholder="Paste a link" className="min-h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-ink px-3 text-base placeholder:text-paper/30" />
-          <Button type="submit" disabled={!link.trim() || importing}>{importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : "Importing…"}</> : "Import"}</Button>
-        </div></label>
-      {!link.trim() ? null : platform === "spotify"
-        ? <p className="text-xs text-paper/50">Spotify gives us the title and artist only. Add the file below.</p>
-        : <label className="flex items-start gap-2 text-xs text-paper/60"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-0.5 accent-leaf" />
-            I own the rights to this song.</label>}
-      {linkError && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{linkError}</p>}
-    </form>
-    <p className="text-center text-xs text-paper/40">or</p>
-    <form onSubmit={submit} className="space-y-4">
-      <label onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) void pick(f); }}
-        className={`flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-5 text-center transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-leaf ${drag ? "border-leaf bg-leaf/10" : "border-white/15 hover:border-white/30"}`}>
-        <Upload className="text-leaf" />
-        <span className="max-w-full font-semibold wrap-anywhere">{file ? file.name : "Drop an audio file"}</span>
-        <span className="text-xs text-paper/65">{file ? `${(file.size / 1e6).toFixed(1)} MB` : "MP3, WAV or M4A"}</span>
-        <input type="file" aria-label="Choose an audio file" accept="audio/*,.mp3,.wav,.m4a" className="sr-only" onChange={(e) => void pick(e.target.files?.[0] ?? null)} />
-      </label>
+    <form onSubmit={(e) => (file ? submit(e) : importLink(e))}
+      onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) { setLink(""); void pick(f); } }}
+      className={`space-y-3 rounded-2xl border bg-white/[0.03] p-3 shadow-xl transition ${drag ? "border-leaf bg-leaf/10" : "border-white/10"}`}>
+      <div className="flex items-center gap-2">
+        <label title="Upload an audio file" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-white/[0.07] text-paper/80 transition hover:bg-white/15 focus-within:outline-2 focus-within:outline-leaf">
+          <Plus size={20} />
+          <input type="file" aria-label="Upload an audio file" accept="audio/*,.mp3,.wav,.m4a" className="sr-only" onChange={(e) => { setLink(""); void pick(e.target.files?.[0] ?? null); }} />
+        </label>
+        {file
+          ? <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-ink px-3 text-sm"><Music2 size={15} className="shrink-0 text-leaf" /><span className="truncate">{file.name}</span>
+              <button type="button" onClick={() => { setFile(null); setFilled(null); }} aria-label="Remove file" className="ml-auto shrink-0 text-paper/50 hover:text-paper"><X size={15} /></button></div>
+          : <input value={link} onChange={(e) => setLink(e.target.value)} type="text" inputMode="url" autoComplete="off" aria-label="Song link"
+              placeholder="Paste a YouTube, SoundCloud or Spotify link, or drop a file" className="min-h-11 min-w-0 flex-1 rounded-xl bg-ink px-3 text-base placeholder:text-paper/35" />}
+        <Button type="submit" className="min-h-11 shrink-0 px-5" disabled={file ? busy : !link.trim() || importing}>
+          {busy || importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : "Analysing…"}</> : "Add song"}</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {platform === "spotify" && !file
+          ? <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-paper/60">Spotify gives title and artist only, then add the file</span>
+          : <label className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-full px-3 transition ${rights || file ? "bg-leaf/15 text-leaf" : "bg-white/[0.06] text-paper/70 hover:bg-white/10"}`}>
+              <input type="checkbox" checked={rights || !!file} disabled={!!file} onChange={(e) => setRights(e.target.checked)} className="accent-leaf" /> I own the rights</label>}
+        <span className="text-paper/40">MP3, WAV, M4A or a link</span>
+      </div>
+      {(linkError || error) && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{linkError || error}</p>}
       {(file || filled) && <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
-        <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist</span><input value={artist} onChange={(e) => setArtist(e.target.value)} required className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
-        {filled && <p className="col-span-full -mt-1 text-xs text-leaf/90">{filled.source === "spotify" ? "Filled in from Spotify. Now add the song file." : filled.source === "tags" ? "Filled in from the file's tags. Edit if needed." : "Guessed from the file name. Check before uploading."}</p>}
+        <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} required={!!file} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
+        <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Artist</span><input value={artist} onChange={(e) => setArtist(e.target.value)} required={!!file} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
       </div>
-      <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Lyrics (optional, one line per row)</span>
+      <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Lyrics (optional)</span>
         <textarea value={lyrics} onChange={(e) => setLyrics(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base" /></label>
-      {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
-      <Button type="submit" className="w-full" disabled={!file || busy}>{busy ? <><Spinner /> Analysing…</> : "Add song"}</Button>
       </>}
     </form>
     </div>
