@@ -1,0 +1,62 @@
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router";
+import { CalendarDays, Clapperboard, LogOut, MessageSquareText, Music2, Palette } from "lucide-react";
+import type { User } from "./auth";
+import { StudioProvider } from "./store";
+import CalendarView from "./views/Calendar";
+import AgentView from "./views/Agent";
+import SongsView from "./views/Songs";
+import Soon from "./views/Soon";
+
+const NAV = [
+  { to: "/calendar", label: "Release week", icon: CalendarDays },
+  { to: "/agent", label: "Agent", icon: MessageSquareText },
+  { to: "/songs", label: "Songs", icon: Music2 },
+  { to: "/videos", label: "Videos", icon: Clapperboard },
+  { to: "/brand", label: "Brand kit", icon: Palette },
+];
+const TITLES: Record<string, string> = { "/calendar": "Release week", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit" };
+
+export default function Shell({ user, onSignOut }: { user: User; onSignOut(): void }) {
+  const { pathname } = useLocation();
+  const title = TITLES["/" + pathname.split("/")[1]] ?? "Studio";
+  return (
+    <StudioProvider>
+      <div className="flex h-screen gap-2 bg-ink p-2 text-paper">
+        <nav aria-label="Studio" className="flex w-[76px] shrink-0 flex-col items-center rounded-2xl bg-panel py-4">
+          <a href="https://earcut.com" className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-ink" aria-label="Earcut home">
+            <img src="/favicon.svg" alt="" className="h-9 w-9" />
+          </a>
+          <div className="flex flex-col gap-1.5">
+            {NAV.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} className={({ isActive }) => `flex w-[64px] flex-col items-center gap-1 rounded-xl py-2 text-[10.5px] font-medium transition ${isActive ? "bg-paper text-ink" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
+                <Icon size={19} strokeWidth={1.8} /><span className="leading-tight">{label}</span>
+              </NavLink>
+            ))}
+          </div>
+          <div className="mt-auto flex flex-col items-center gap-3">
+            {user.picture ? <img src={user.picture} alt="" title={user.email} referrerPolicy="no-referrer" className="h-9 w-9 rounded-full" />
+              : <span className="grid h-9 w-9 place-items-center rounded-full bg-leaf font-bold text-ink">{(user.name ?? user.email)[0]}</span>}
+            <button onClick={onSignOut} title="Sign out" aria-label="Sign out" className="grid h-10 w-10 place-items-center rounded-xl text-paper/60 hover:bg-white/[0.06] hover:text-paper"><LogOut size={18} /></button>
+          </div>
+        </nav>
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel">
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/[0.07] px-6">
+            <h1 className="text-xl font-bold">{title}</h1>
+            <span className="text-sm text-paper/50">{user.name ?? user.email}</span>
+          </header>
+          <main className="min-h-0 flex-1">
+            <Routes>
+              <Route path="/" element={<Navigate to="/calendar" replace />} />
+              <Route path="/calendar" element={<CalendarView />} />
+              <Route path="/agent" element={<AgentView />} />
+              <Route path="/songs" element={<SongsView />} />
+              <Route path="/videos" element={<Soon kind="videos" />} />
+              <Route path="/brand" element={<Soon kind="brand" />} />
+              <Route path="*" element={<Navigate to="/calendar" replace />} />
+            </Routes>
+          </main>
+        </div>
+      </div>
+    </StudioProvider>
+  );
+}

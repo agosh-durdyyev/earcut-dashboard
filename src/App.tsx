@@ -1,5 +1,7 @@
 import { useAuth } from "./auth";
 import SignIn from "./SignIn";
+import Shell from "./Shell";
+import { BrowserRouter } from "react-router";
 
 export default function App() {
   const { user, ready, setUser, signOut } = useAuth();
@@ -9,19 +11,8 @@ export default function App() {
   if (!user) return <SignIn onUser={setUser} />;
 
   return (
-    <main className="min-h-screen bg-[#222222] text-[#DBDAD7]">
-      <header className="flex items-center justify-between px-6 py-5">
-        <span className="flex items-center gap-3"><img src="/brand/logo.png" alt="Earcut" className="h-11 w-auto" /><span className="text-sm font-medium text-neutral-400">Studio</span></span>
-        <div className="flex items-center gap-3">
-          {user.picture && <img src={user.picture} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />}
-          <span className="hidden text-sm text-neutral-300 sm:inline">{user.name ?? user.email}</span>
-          <button onClick={signOut} className="rounded-full border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">Sign out</button>
-        </div>
-      </header>
-      <section className="grid place-items-center px-6 py-32 text-center">
-        <h1 className="text-4xl font-extrabold tracking-tight">Welcome, {user.name?.split(" ")[0] ?? "there"}.</h1>
-        <p className="mt-3 text-neutral-400">The studio is being built — drop a song here soon.</p>
-      </section>
-    </main>
+    <BrowserRouter>
+      <Shell user={user} onSignOut={signOut} />
+    </BrowserRouter>
   );
 }

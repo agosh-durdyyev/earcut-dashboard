@@ -1,0 +1,58 @@
+import { getToken } from "./auth";
+
+export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const token = getToken();
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  if (init.body && !(init.body instanceof FormData)) headers.set("content-type", "application/json");
+  const r = await fetch(API + path, { ...init, headers });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError((data as { error?: string }).error ?? `Request failed (${r.status})`, r.status);
+  return data as T;
+}
+
+// Server-sent events over POST (EventSource can't send a body or auth header).
+export async function streamPost(path: string, body: unknown, onEvent: (event: string, data: any) => void) {
+  const r = await fetch(API + path, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${getToken() ?? ""}` }, body: JSON.stringify(body) });
+  if (!r.ok || !r.body) throw new ApiError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `Request failed (${r.status})`, r.status);
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+      let event = "message", data = "";
+      for (const line of chunk.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trim();
+      }
+      if (data) onEvent(event, JSON.parse(data));
+    }
+  }
+}
+
+// ---- Types (mirror earcut-be) ----
+export type Market = { name: string; language: string; tz: string };
+export type SongSummary = { songId: string; title: string | null; artist: string | null; durationSec: number; bpm: number; hook?: { start: number; end: number }; createdAt: string };
+export type Song = { songId: string; title?: string; artist?: string; durationSec: number; bpm: number; beats: number[]; bars: number[]; hook: { start: number; end: number; score: number }; lyrics: { t: number; end: number; text: string }[]; peaks: number[] };
+export type PostStatus = "draft" | "approved" | "scheduled" | "posted";
+export type Post = { day: number; time: string; template: string; hook: string; angle: string; caption: string; goal: string; status: PostStatus };
+export type MarketPlan = { market: string; name: string; language: string; tz: string; localNote: string; posts: Post[] };
+export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[] };
+export type PlanSummary = { planId: string; songId?: string; song: { artist: string; title: string }; markets: string[]; releaseDate?: string; createdAt: string };
+
+export const TEMPLATE_LABEL: Record<string, string> = { pov_text: "POV text", reply_to_fan: "Reply to fan", green_screen: "Green screen", lyric_react: "Lyric react" };
+export const MARKET_COLOR: Record<string, string> = {
+  RO: "#74A54D", ES: "#E0A43A", LATAM: "#D9684A", BR: "#3FA37A", TR: "#C84B5C", PL: "#8A7BD8", DE: "#5B9BD5", FR: "#4FB3BF", IT: "#B58A5A", US: "#9AA3AE",
+};
+export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
