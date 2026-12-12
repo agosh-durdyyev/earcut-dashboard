@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarDays, Check, Clapperboard, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
-import { api, MARKET_COLOR, TEMPLATE_LABEL, type Plan, type Post, type PostStatus, type Video } from "../api";
+import { api, MARKET_COLOR, TEMPLATE_LABEL, type Brief, type Plan, type Post, type PostStatus, type Video } from "../api";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
+import { BriefPicker, defaultBrief } from "./Look";
 
 const DAYS = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 const STATUSES: PostStatus[] = ["draft", "approved", "scheduled", "posted"];
@@ -257,7 +258,8 @@ function Editor({ item, release, planId, onClose, onSave }: { item: Item; releas
 }
 
 function NewPlan({ onClose, onCreated }: { onClose(): void; onCreated(p: Plan): void }) {
-  const { songs, markets, songId: selected } = useStudio();
+  const { songs, markets, footage, songId: selected } = useStudio();
+  const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "gradient" }));
   const [songId, setSongId] = useState(selected ?? songs[0]?.songId ?? "");
   const [chosen, setChosen] = useState<string[]>(["RO", "ES", "TR"]);
   const [posts, setPosts] = useState(7);
@@ -266,12 +268,12 @@ function NewPlan({ onClose, onCreated }: { onClose(): void; onCreated(p: Plan): 
   const [error, setError] = useState("");
   async function create() {
     setBusy(true); setError("");
-    try { onCreated(await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: posts, releaseDate: releaseDate || undefined }) })); }
+    try { onCreated(await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: posts, releaseDate: releaseDate || undefined, brief }) })); }
     catch (e) { setError((e as Error).message); setBusy(false); }
   }
   return (
     <div role="dialog" aria-modal aria-label="New plan" className="fixed inset-0 z-20 grid place-items-center bg-black/60 p-4" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-panel p-6">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-panel p-6">
         <div className="mb-5 flex items-center"><h2 className="text-xl font-bold">New release-week plan</h2>
           <button onClick={onClose} disabled={busy} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button></div>
         <div className="space-y-4">
@@ -291,9 +293,11 @@ function NewPlan({ onClose, onCreated }: { onClose(): void; onCreated(p: Plan): 
             <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Release date (optional)</span>
               <input type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base [color-scheme:dark]" /></label>
           </div>
+          <div><p className="mb-1.5 text-xs font-medium text-paper/50">Creative brief: how should the videos look?</p>
+            <BriefPicker value={brief} onChange={setBrief} footage={footage} /></div>
           {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
           <Button className="w-full" disabled={busy || !songId || !chosen.length} onClick={create}>
-            {busy ? <><Spinner /> Writing hooks for {chosen.length} market{chosen.length > 1 ? "s" : ""}… (~15 s)</> : <><Sparkles size={16} /> Plan the week</>}
+            {busy ? <><Spinner /> Writing hooks for {chosen.length} market{chosen.length > 1 ? "s" : ""} and directing the look… (~20 s)</> : <><Sparkles size={16} /> Plan the week</>}
           </Button>
         </div>
       </div>

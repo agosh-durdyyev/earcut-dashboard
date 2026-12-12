@@ -1,11 +1,34 @@
-import { AbsoluteFill, Html5Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Html5Audio, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont } from "@remotion/google-fonts/Inter";
-import type { Layer, Line, Scene, VideoSpec, VoiceoverLayer } from "./spec";
+import { loadFont as loadAnton } from "@remotion/google-fonts/Anton";
+import { loadFont as loadSerif } from "@remotion/google-fonts/InstrumentSerif";
+import { loadFont as loadMarker } from "@remotion/google-fonts/PermanentMarker";
+import { loadFont as loadMono } from "@remotion/google-fonts/SpaceMono";
+import type { FootageCut, Layer, Line, Scene, SpecLook, VideoSpec, VoiceoverLayer } from "./spec";
 
 // One component draws any VideoSpec. Used by the browser preview (@remotion/player) and the server renderer.
 // Layout keeps text inside TikTok/Reels safe zones (top ~12%, bottom ~22%, right ~12% are covered by app UI).
 
 const { fontFamily } = loadFont("normal", { weights: ["600", "800", "900"], subsets: ["latin", "latin-ext"] });
+const latin = { weights: ["400" as const], subsets: ["latin" as const, "latin-ext" as const] };
+const anton = loadAnton("normal", latin).fontFamily;
+const serif = loadSerif("italic", latin).fontFamily;
+const marker = loadMarker("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
+const mono = loadMono("normal", { weights: ["700"], subsets: ["latin", "latin-ext"] }).fontFamily;
+
+// Typography of the look: lyrics, captions and the end card. Hook boxes stay in the platform-native sans.
+type Typo = { fontFamily: string; fontWeight: number; fontStyle?: "italic"; letterSpacing?: number; textTransform?: "uppercase" | "lowercase"; scale: number };
+export function typo(look?: Pick<SpecLook, "font" | "textCase">): Typo {
+  const textTransform = look?.textCase === "upper" ? "uppercase" as const : look?.textCase === "lower" ? "lowercase" as const : undefined;
+  switch (look?.font) {
+    case "condensed": return { fontFamily: anton, fontWeight: 400, letterSpacing: 1, textTransform, scale: 1.12 };
+    case "editorial": return { fontFamily: serif, fontWeight: 400, fontStyle: "italic", letterSpacing: -1, textTransform, scale: 1.2 };
+    case "marker": return { fontFamily: marker, fontWeight: 400, textTransform, scale: 1 };
+    case "mono": return { fontFamily: mono, fontWeight: 700, letterSpacing: -2, textTransform, scale: 0.86 };
+    default: return { fontFamily, fontWeight: 900, letterSpacing: -1, textTransform, scale: 1 };
+  }
+}
+export const typoCss = ({ scale: _scale, ...t }: Typo): React.CSSProperties => t;
 
 export type EarcutVideoProps = { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string };
 
@@ -19,12 +42,14 @@ export function EarcutVideo({ spec, audioUrl, voiceoverUrl }: EarcutVideoProps) 
   const volume = voice ? musicVolume(time, voice) : 1;
   return (
     <AbsoluteFill style={{ background: spec.style.bg[0], fontFamily, color: spec.style.text }}>
+      {spec.footage?.length ? <Footage spec={spec} cuts={spec.footage} /> : null}
       {spec.scenes.map((s) => (
         <Sequence key={s.id} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round((s.end - s.start) * fps))} name={`${s.role} ${s.id}`}>
           <SceneView scene={s} spec={spec} narrating={narrating} voiced={!!voice} />
         </Sequence>
       ))}
       <Filter kind={spec.style.filter} />
+      {spec.style.look && <GradeOverlay look={spec.style.look} />}
       <VideoBrand voiceLabel={voice?.label} />
       {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round(spec.song.start * fps)} volume={volume} />}
       {voice && voiceoverUrl && (
@@ -103,7 +128,7 @@ function LayerView({ layer, spec, scene }: { layer: Layer; spec: VideoSpec; scen
     case "text": return <TextLayer layer={layer} spec={spec} scene={scene} />;
     case "reply": return <Reply layer={layer} scene={scene} />;
     case "lyrics": return <Lyrics layer={layer} spec={spec} scene={scene} />;
-    case "waveform": return <Waveform layer={layer} spec={spec} scene={scene} />;
+    case "waveform": return spec.footage?.length ? null : <Waveform layer={layer} spec={spec} scene={scene} />; // footage carries the motion
     case "endcard": return <EndCard layer={layer} spec={spec} scene={scene} />;
   }
 }
@@ -113,8 +138,13 @@ function Background({ layer, spec, scene }: { layer: Extract<Layer, { type: "bac
   const dur = scene.end - scene.start;
   const zoom = interpolate(local, [0, dur], [1, layer.zoom]) + beatPulse(spec.beats, global, spec.style.pulse);
   const angle = 160 + Math.sin(global * 0.4) * 20;
+  if (spec.footage?.length) {
+    // Footage plays underneath (see <Footage>); here only a scrim that keeps text readable.
+    const end = scene.role === "end" ? interpolate(local, [0, 0.4], [0, 0.5], { extrapolateRight: "clamp" }) : 0;
+    return <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.6) 100%), rgba(0,0,0,${end})` }} />;
+  }
   return (
-    <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
+    <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: GRADE[spec.style.look?.grade ?? "none"] }}>
       {layer.image
         ? <img src={layer.image} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         : <AbsoluteFill style={{ background: `linear-gradient(${angle}deg, ${layer.colors[0]} 10%, ${layer.colors[1]} 95%)` }} />}
@@ -141,7 +171,7 @@ function TextLayer({ layer, spec, scene }: { layer: Extract<Layer, { type: "text
     layer.role === "hook" ? { background: "#fff", color: "#111", fontSize: 76, fontWeight: 800, padding: "22px 34px", borderRadius: 22, lineHeight: 1.18 }
     : layer.role === "reaction" ? { background: spec.style.accent, color: "#111", fontSize: 54, fontWeight: 800, padding: "14px 28px", borderRadius: 999 }
     : layer.role === "story" ? { background: "rgba(0,0,0,0.55)", color: "#fff", fontSize: 58, fontWeight: 700, padding: "26px 34px", borderRadius: 24, lineHeight: 1.25 }
-    : { color: "#fff", fontSize: 60, fontWeight: 800, textShadow: "0 4px 18px rgba(0,0,0,0.6)", lineHeight: 1.2 };
+    : { color: "#fff", fontSize: 60 * typo(spec.style.look).scale, fontWeight: 800, textShadow: "0 4px 18px rgba(0,0,0,0.6)", lineHeight: 1.2, ...(spec.style.look ? typoCss(typo(spec.style.look)) : {}) };
 
   return (
     <AbsoluteFill style={{ alignItems: "center", padding: "0 130px 0 90px", ...POS[layer.position] }}>
@@ -166,17 +196,70 @@ function Reply({ layer, scene }: { layer: Extract<Layer, { type: "reply" }>; sce
   );
 }
 
+// Word timings inside a line: spread over ~85% of the line, weighted by word length (sung words are rarely even).
+function wordTimes(line: Line) {
+  const words = line.text.split(/\s+/).filter(Boolean);
+  const weights = words.map((w) => w.length + 2);
+  const total = weights.reduce((a, b) => a + b, 0);
+  const span = (line.end - line.t) * 0.85;
+  let at = line.t;
+  return words.map((text, i) => { const t = at; at += (span * weights[i]) / total; return { text, t, end: at }; });
+}
+
 function Lyrics({ layer, spec, scene }: { layer: Extract<Layer, { type: "lyrics" }>; spec: VideoSpec; scene: Scene }) {
   const { global } = useTimes(scene);
+  const { fps } = useVideoConfig();
   const i = layer.lines.findIndex((l) => global >= l.t && global < l.end);
   if (i < 0) return null;
   const line = layer.lines[i];
+  const look = spec.style.look;
+  const ty = typo(look);
+  const accent = spec.style.accent;
+  const shadow = "drop-shadow(0 4px 18px rgba(0,0,0,0.55))";
+  const place: React.CSSProperties = { alignItems: "center", padding: "0 130px 0 90px", ...(layer.position === "bottom" ? { justifyContent: "flex-end", paddingBottom: 660 } : POS.center) };
+  const base = layer.position === "center" ? 92 : 68;
+
+  if (look?.lyricStyle === "kinetic") {
+    // One word at a time, big, popping on its own timing; alternating colour keeps the rhythm visible.
+    const words = wordTimes(line);
+    const w = Math.max(0, words.findLastIndex((x) => global >= x.t));
+    const word = words[w];
+    const pop = spring({ frame: Math.round((global - word.t) * fps), fps, config: { damping: 10, stiffness: 220 } });
+    const size = Math.min(210, 1500 / Math.max(4, word.text.length)) * ty.scale;
+    const tilt = ((w * 37 + i * 11) % 9) - 4;
+    return (
+      <AbsoluteFill style={{ ...place, ...POS.center }}>
+        <div style={{ ...typoCss(ty), fontSize: size, lineHeight: 1, textAlign: "center", color: w % 2 ? accent : "#fff", transform: `scale(${0.55 + 0.45 * pop}) rotate(${tilt * (1 - pop * 0.5)}deg)`, opacity: Math.min(1, pop * 1.4), filter: shadow, maxWidth: 880, overflowWrap: "anywhere" }}>
+          {word.text}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  if (look?.lyricStyle === "karaoke" || look?.lyricStyle === "stack") {
+    const words = wordTimes(line);
+    const stack = look.lyricStyle === "stack";
+    return (
+      <AbsoluteFill style={place}>
+        <div style={{ ...typoCss(ty), fontSize: base * ty.scale * (stack ? 1.08 : 1), lineHeight: 1.12, textAlign: "center", maxWidth: 880, filter: shadow }}>
+          {words.map((x, k) => {
+            const on = global >= x.t;
+            const now = on && global < x.end;
+            const enter = interpolate(global, [x.t, x.t + 0.18], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+            const style: React.CSSProperties = stack
+              ? { opacity: enter, transform: `translateY(${(1 - enter) * 30}px)`, color: now ? accent : "#fff" }
+              : { color: on ? (now ? accent : "#fff") : "rgba(255,255,255,0.5)", transform: `scale(${now ? 1.08 : 1})` };
+            return <span key={k} style={{ display: "inline-block", marginRight: "0.25em", ...style }}>{x.text}</span>;
+          })}
+        </div>
+      </AbsoluteFill>
+    );
+  }
   const progress = interpolate(global, [line.t, line.t + Math.max(0.8, (line.end - line.t) * 0.8)], [0, 100], { extrapolateRight: "clamp" });
   const enter = interpolate(global, [line.t, line.t + 0.2], [0, 1], { extrapolateRight: "clamp" });
   return (
-    <AbsoluteFill style={{ alignItems: "center", padding: "0 130px 0 90px", ...(layer.position === "bottom" ? { justifyContent: "flex-end", paddingBottom: 660 } : POS.center) }}>
-      <div style={{ opacity: enter, transform: `translateY(${(1 - enter) * 20}px)`, fontSize: layer.position === "center" ? 92 : 68, fontWeight: 900, lineHeight: 1.1, textAlign: "center", maxWidth: 860,
-        backgroundImage: `linear-gradient(90deg, ${spec.style.accent} ${progress}%, #fff ${progress}%)`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 4px 14px rgba(0,0,0,0.5))" }}>
+    <AbsoluteFill style={place}>
+      <div style={{ ...(look ? typoCss(ty) : { fontWeight: 900 }), opacity: enter, transform: `translateY(${(1 - enter) * 20}px)`, fontSize: base * ty.scale, lineHeight: 1.1, textAlign: "center", maxWidth: 860,
+        backgroundImage: `linear-gradient(90deg, ${accent} ${progress}%, #fff ${progress}%)`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: shadow }}>
         {line.text}
       </div>
     </AbsoluteFill>
@@ -207,10 +290,66 @@ function EndCard({ layer, spec, scene }: { layer: Extract<Layer, { type: "endcar
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: "0 110px", textAlign: "center" }}>
       <div style={{ transform: `scale(${0.85 + 0.15 * s})`, opacity: s }}>
-        <div style={{ fontSize: 120, fontWeight: 900, lineHeight: 1, letterSpacing: -3 }}>{layer.title}</div>
+        <div style={{ fontSize: 120 * typo(spec.style.look).scale, fontWeight: 900, lineHeight: 1, letterSpacing: -3, ...(spec.style.look ? typoCss(typo(spec.style.look)) : {}), textShadow: "0 6px 30px rgba(0,0,0,0.5)" }}>{layer.title}</div>
         <div style={{ fontSize: 56, fontWeight: 600, marginTop: 18, opacity: 0.85 }}>{layer.artist}</div>
         <div style={{ display: "inline-block", marginTop: 46, background: spec.style.accent, color: "#111", fontSize: 44, fontWeight: 800, padding: "18px 40px", borderRadius: 999, maxWidth: 820 }}>{layer.cta}</div>
       </div>
+    </AbsoluteFill>
+  );
+}
+
+// CSS colour grades for footage and gradient backgrounds.
+const GRADE: Record<string, string | undefined> = {
+  natural: "contrast(1.05) saturate(1.05)",
+  film: "contrast(1.1) saturate(0.78) sepia(0.16) brightness(0.95)",
+  bw: "grayscale(1) contrast(1.28) brightness(0.92)",
+  teal_orange: "contrast(1.14) saturate(1.2) hue-rotate(-6deg)",
+  vhs: "saturate(1.4) contrast(1.12) blur(0.7px)",
+  dream: "brightness(1.08) saturate(0.85) contrast(0.9) blur(0.5px)",
+  vivid: "saturate(1.5) contrast(1.16)",
+};
+
+// Background clips, cut on the beat, with the look's transition on every cut and a beat pulse.
+function Footage({ spec, cuts }: { spec: VideoSpec; cuts: FootageCut[] }) {
+  const { fps } = spec.format;
+  const time = useCurrentFrame() / fps;
+  const look = spec.style.look;
+  const cut = [...cuts].reverse().find((c) => time >= c.from);
+  const since = cut && cut.from > 0 ? time - cut.from : Infinity;
+  const punch = look?.transition === "punch" ? interpolate(since, [0, 0.25], [0.14, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  const flash = look?.transition === "flash" ? interpolate(since, [0, 0.16], [0.75, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  const dip = look?.transition === "fade" ? interpolate(since, [0, 0.3], [0.7, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  const zoom = 1.04 + beatPulse(spec.beats, time, spec.style.pulse) + punch + (cut ? ((time - cut.from) / Math.max(0.5, cut.to - cut.from)) * 0.04 : 0);
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: GRADE[look?.grade ?? "natural"] }}>
+        {cuts.map((c, i) => (
+          <Sequence key={i} from={Math.round(c.from * fps)} durationInFrames={Math.max(1, Math.round((c.to - c.from) * fps))} name={`clip ${i + 1}`}>
+            <OffthreadVideo src={c.src} muted trimBefore={Math.round(c.offset * fps)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </Sequence>
+        ))}
+      </AbsoluteFill>
+      {flash > 0 && <AbsoluteFill style={{ background: "#fff", opacity: flash }} />}
+      {dip > 0 && <AbsoluteFill style={{ background: "#000", opacity: dip }} />}
+    </AbsoluteFill>
+  );
+}
+
+// Texture on top of everything: grain, scanlines, tints and the vignette.
+function GradeOverlay({ look }: { look: SpecLook }) {
+  const frame = useCurrentFrame();
+  const grain = look.grade === "film" || look.grade === "bw" || look.grade === "vhs";
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {look.grade === "teal_orange" && <AbsoluteFill style={{ background: "linear-gradient(160deg, rgba(0,128,140,0.35), rgba(255,140,40,0.3))", mixBlendMode: "soft-light" }} />}
+      {look.grade === "dream" && <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 30%, rgba(255,220,240,0.35), transparent 70%)", mixBlendMode: "screen" }} />}
+      {look.grade === "vhs" && <AbsoluteFill style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 2px, transparent 2px 5px)", opacity: 0.6 }} />}
+      {grain && (
+        <AbsoluteFill style={{ opacity: look.grade === "vhs" ? 0.22 : 0.14, mixBlendMode: "overlay" }}>
+          <svg width="100%" height="100%"><filter id="lg"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={frame % 10} /></filter><rect width="100%" height="100%" filter="url(#lg)" /></svg>
+        </AbsoluteFill>
+      )}
+      {look.vignette > 0 && <AbsoluteFill style={{ background: `radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,${look.vignette}) 100%)` }} />}
     </AbsoluteFill>
   );
 }
@@ -233,9 +372,7 @@ function VideoBrand({ voiceLabel }: { voiceLabel?: VoiceoverLayer["label"] }) {
     <AbsoluteFill style={{ alignItems: "flex-start", justifyContent: "flex-start", padding: "192px 0 0 90px", pointerEvents: "none" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "2px 18px 2px 8px", borderRadius: 18, background: "rgba(0,0,0,0.62)" }}>
         <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 202, height: 75, objectFit: "contain" }} />
-        <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 14, color: "#fff", fontSize: 26, fontWeight: 700 }}>
-          {voiceLabel ? `AI-assisted · ${voiceLabel}` : "AI-assisted"}
-        </span>
+        {voiceLabel && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 14, color: "#fff", fontSize: 26, fontWeight: 700 }}>{voiceLabel}</span>}
       </div>
     </AbsoluteFill>
   );

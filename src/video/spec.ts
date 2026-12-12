@@ -23,12 +23,24 @@ export type VideoSpec = {
   template: string;
   format: { width: number; height: number; fps: number };
   song: { songId: string; start: number; end: number; title: string; artist: string };
-  style: { accent: string; text: string; bg: [string, string]; filter: "none" | "grain" | "warm" | "mono"; captionPosition: "top" | "center"; pulse: number };
+  style: { accent: string; text: string; bg: [string, string]; filter: "none" | "grain" | "warm" | "mono"; captionPosition: "top" | "center"; pulse: number; look?: SpecLook };
   beats: number[]; // seconds from video start, for beat-synced motion
   scenes: Scene[];
   voiceover?: VoiceoverLayer; // spans scenes on the video timeline
   brandPalette?: [string, string, string];
+  footage?: FootageCut[]; // background clips on the video timeline, cut on the beat
+  credits?: { author: string; page: string }[];
   label: "ai_assisted";
   market?: string;
-  source?: { hook: string; caption: string; template: string }; // the post this was built from; a change triggers a new version
+  source?: { hook: string; caption: string; template: string; look?: string }; // the post (and look) this was built from; a change triggers a new version
 };
+export type SpecLook = {
+  vibe: string;
+  font: "bold" | "condensed" | "editorial" | "marker" | "mono";
+  lyricStyle: "wipe" | "karaoke" | "kinetic" | "stack";
+  grade: "natural" | "film" | "bw" | "teal_orange" | "vhs" | "dream" | "vivid";
+  transition: "cut" | "flash" | "punch" | "fade";
+  textCase: "none" | "upper" | "lower";
+  vignette: number;
+};
+export type FootageCut = { src: string; from: number; to: number; offset: number };

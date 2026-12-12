@@ -4,7 +4,8 @@ export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) { super(message); this.status = status; }
+  data: Record<string, unknown>;
+  constructor(message: string, status: number, data: Record<string, unknown> = {}) { super(message); this.status = status; this.data = data; }
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -14,7 +15,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !(init.body instanceof FormData)) headers.set("content-type", "application/json");
   const r = await fetch(API + path, { ...init, headers });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError((data as { error?: string }).error ?? `Request failed (${r.status})`, r.status);
+  if (!r.ok) throw new ApiError((data as { error?: string }).error ?? `Request failed (${r.status})`, r.status, data as Record<string, unknown>);
   return data as T;
 }
 
@@ -48,7 +49,9 @@ export type Song = { songId: string; title?: string; artist?: string; durationSe
 export type PostStatus = "draft" | "approved" | "scheduled" | "posted";
 export type Post = { day: number; time: string; template: string; hook: string; angle: string; caption: string; goal: string; status: PostStatus };
 export type MarketPlan = { market: string; name: string; language: string; tz: string; localNote: string; posts: Post[] };
-export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[] };
+export type Brief = { vibe: string; font: string; lyricStyle: string; grade: string; pace: string; background: "footage" | "gradient"; footageNotes?: string };
+export type Direction = { id: string; vibe: string; font: string; lyricStyle: string; grade: string; pace: string; transition: string; textCase: string; vignette: number; background: "footage" | "gradient"; shots: { concept: string; query: string }[]; rationale: string };
+export type Plan = { planId: string; songId?: string; song: { artist: string; title: string }; releaseDate?: string; createdAt: string; markets: MarketPlan[]; errors: { market: string; error: string }[]; brief?: Brief; direction?: Direction };
 export type PlanSummary = { planId: string; songId?: string; song: { artist: string; title: string }; markets: string[]; releaseDate?: string; createdAt: string };
 export type BrandKit = { id: string; artist: string; sourceUrl: string; palette: [string, string, string]; typography: string; notes: string; tone: string };
 

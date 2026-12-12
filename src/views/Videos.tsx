@@ -6,11 +6,12 @@ import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
+import { LookPanel } from "./Look";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
 export default function VideosView() {
-  const { plans, planId, setPlanId, loaded } = useStudio();
+  const { plans, planId, setPlanId, loaded, footage } = useStudio();
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [voiceoverEnabled, setVoiceoverEnabled] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -49,7 +50,8 @@ export default function VideosView() {
     return () => clearInterval(t);
   }, [anyBusy, planId, reload]);
 
-  async function makeAll() {
+  async function makeAll(target: Plan | null = plan) {
+    const plan = target;
     if (!plan) return;
     setError("");
     const todo = plan.markets.flatMap((m) => m.posts.map((_, index) => ({ market: m.market, index })));
@@ -103,16 +105,17 @@ export default function VideosView() {
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
-          {!!videos?.length && <Button variant="soft" onClick={makeAll} disabled={!!busy || !plan}><RefreshCw size={16} /> Sync with plan</Button>}
+          {!!videos?.length && <Button variant="soft" onClick={() => makeAll()} disabled={!!busy || !plan}><RefreshCw size={16} /> Sync with plan</Button>}
           {!!videos?.length && <Button variant="soft" onClick={renderAll} disabled={!needsRender}><Film size={16} /> Render all MP4s</Button>}
           {videos?.length ? <Button onClick={downloadPack} disabled={!ready}><Package size={16} /> Download pack{ready ? ` (${ready})` : ""}</Button>
-            : <Button onClick={makeAll} disabled={!!busy || !plan}><Sparkles size={16} /> Make all videos</Button>}
+            : <Button onClick={() => makeAll()} disabled={!!busy || !plan}><Sparkles size={16} /> Make all videos</Button>}
         </div>
       </div>
+      {plan && <LookPanel key={plan.planId} plan={plan} footage={footage} onRestyled={(p) => { setPlan(p); if (videos?.length) void makeAll(p); }} />}
       {error && <p className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {!videos ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
-          : !videos.length ? <Empty icon={<Clapperboard />} title="Turn the plan into videos" text={`Earcut builds ${total} vertical videos from this plan, each cut to the song's bars with its hook, lyrics and end card. They preview instantly here; render MP4s when you like them.`} action={<Button onClick={makeAll} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
+          : !videos.length ? <Empty icon={<Clapperboard />} title="Turn the plan into videos" text={`Earcut builds ${total} vertical videos from this plan, each cut to the song's bars with its hook, lyrics and end card. They preview instantly here; render MP4s when you like them.`} action={<Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
           : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5">
               {videos.map((v) => {
