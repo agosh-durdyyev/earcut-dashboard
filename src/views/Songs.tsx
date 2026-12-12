@@ -59,10 +59,10 @@ export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: 
   const [linkError, setLinkError] = useState("");
   async function importLink(e: React.FormEvent) {
     e.preventDefault();
-    if (platform !== "spotify" && !rights) { setLinkError("Tick “I own the rights to this song” first."); return; }
+    if (platform !== "spotify" && !rights) { setLinkError("Tick “Released, and I own the rights” first."); return; }
     setImporting(true); setLinkError("");
     try {
-      const s = await api<Song>("/analyze-link", { method: "POST", body: JSON.stringify({ url: /^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`, rights, lyrics: lyrics.trim() || undefined }) });
+      const s = await api<Song>("/analyze-link", { method: "POST", body: JSON.stringify({ url: /^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`, rights, released: rights, lyrics: lyrics.trim() || undefined }) });
       onDone(s.songId);
     } catch (err) {
       const meta = err instanceof ApiError ? (err.data.metadata as { title?: string; artist?: string; lyrics?: string } | undefined) : undefined;
@@ -86,8 +86,10 @@ export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
+    if (!rights) { setError("Tick “Released, and I own the rights” first."); return; }
     setBusy(true); setError("");
     const fd = new FormData();
+    fd.append("released", "true"); fd.append("rights", "true");
     fd.append("audio", file); fd.append("title", title); fd.append("artist", artist); if (lyrics.trim()) fd.append("lyrics", lyrics);
     try { const s = await api<Song>("/analyze", { method: "POST", body: fd }); onDone(s.songId); }
     catch (err) { setError((err as Error).message); setBusy(false); }
@@ -115,8 +117,8 @@ export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {platform === "spotify" && !file
           ? <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-paper/60">Spotify gives title and artist only, then add the file</span>
-          : <label className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-full px-3 transition ${rights || file ? "bg-leaf/15 text-leaf" : "bg-white/[0.06] text-paper/70 hover:bg-white/10"}`}>
-              <input type="checkbox" checked={rights || !!file} disabled={!!file} onChange={(e) => setRights(e.target.checked)} className="accent-leaf" /> I own the rights</label>}
+          : <label className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-full px-3 transition ${rights ? "bg-leaf/15 text-leaf" : "bg-white/[0.06] text-paper/70 hover:bg-white/10"}`}>
+              <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="accent-leaf" /> Released, and I own the rights</label>}
         <span className="text-paper/40">MP3, a music video (MP4) or a link. A music video gives the best results.</span>
       </div>
       {(linkError || error) && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{linkError || error}</p>}
