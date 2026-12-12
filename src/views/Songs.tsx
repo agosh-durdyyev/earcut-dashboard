@@ -44,7 +44,7 @@ export default function SongsView() {
   );
 }
 
-function UploadForm({ onDone }: { onDone(id: string): void }) {
+export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
@@ -95,8 +95,8 @@ function UploadForm({ onDone }: { onDone(id: string): void }) {
   }
   return (
     <div className="mx-auto w-full max-w-xl min-w-0 space-y-4 p-4 sm:p-8">
-      <h2 className="text-2xl font-bold">Add a song</h2>
-      <p className="text-sm text-paper/60">We find the beat and the best 15 seconds.</p>
+      {!bare && <><h2 className="text-2xl font-bold">Add a song</h2>
+      <p className="text-sm text-paper/60">We find the beat and the best 15 seconds.</p></>}
     <form onSubmit={(e) => (file ? submit(e) : importLink(e))}
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) { setLink(""); void pick(f); } }}
       className={`space-y-3 rounded-2xl border bg-white/[0.03] p-3 shadow-xl transition ${drag ? "border-leaf bg-leaf/10" : "border-white/10"}`}>

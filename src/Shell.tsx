@@ -4,6 +4,7 @@ import { Check, CalendarDays, Clapperboard, Film, LogOut, MessageSquareText, Mus
 import type { User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { MakeVideos } from "./views/MakeVideos";
+import { Onboarding } from "./Onboarding";
 import CalendarView from "./views/Calendar";
 import AgentView from "./views/Agent";
 import SongsView from "./views/Songs";
@@ -26,6 +27,7 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
   const title = TITLES["/" + pathname.split("/")[1]] ?? "Studio";
   return (
     <StudioProvider>
+      <Onboarding />
       <div className="flex h-dvh gap-2 bg-ink p-2 text-paper">
         <nav aria-label="Studio" className="flex w-14 shrink-0 flex-col items-center overflow-y-auto rounded-2xl bg-panel py-3 sm:w-[76px] sm:py-4">
           <a href="https://earcut.com" className="mb-6 grid h-11 w-11 place-items-center rounded-xl bg-ink" aria-label="Earcut home">
