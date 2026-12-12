@@ -45,7 +45,7 @@ export async function streamPost(path: string, body: unknown, onEvent: (event: s
 // ---- Types (mirror earcut-be) ----
 export type Market = { name: string; language: string; tz: string };
 export type SongSummary = { songId: string; title: string | null; artist: string | null; durationSec: number; bpm: number; hook?: { start: number; end: number }; hasVideo?: boolean; createdAt: string };
-export type Song = { songId: string; title?: string; artist?: string; durationSec: number; bpm: number; beats: number[]; bars: number[]; hook: { start: number; end: number; score: number }; lyrics: { t: number; end: number; text: string }[]; peaks: number[]; lrc?: string; lyricsFrom?: "lrclib" | "transcribed" | "description" | "user" };
+export type Song = { songId: string; title?: string; artist?: string; durationSec: number; bpm: number; beats: number[]; bars: number[]; hook: { start: number; end: number; score: number }; lyrics: { t: number; end: number; text: string }[]; peaks: number[]; lrc?: string; lyricsFrom?: "lrclib" | "transcribed" | "description" | "user"; aiShots?: { src: string; duration: number; line?: string; prompt: string }[]; aiShotsState?: { state: "running" | "done" | "failed"; done: number; total: number; error?: string } };
 export type PostStatus = "draft" | "approved" | "scheduled" | "posted";
 export type Post = { day: number; time: string; template: string; hook: string; angle: string; caption: string; goal: string; status: PostStatus; removed?: boolean };
 export type MarketPlan = { market: string; name: string; language: string; tz: string; localNote: string; posts: Post[] };

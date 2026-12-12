@@ -251,6 +251,7 @@ function SongDetail({ id }: { id: string }) {
         <audio ref={audio} src={src} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
       </div>
 
+      <AiShots song={song} onChange={setSong} />
       {song.lyrics.length === 0 && <FindLyrics songId={song.songId} onFound={setSong} />}
       {song.lyrics.length > 0 && (
         <div className="rounded-2xl bg-ink p-5">
@@ -321,5 +322,50 @@ function ReplaceLyrics({ songId, onDone }: { songId: string; onDone(s: Song): vo
       <label className="relative min-h-8 cursor-pointer rounded-full bg-white/[0.06] px-3 leading-8 text-paper/75 hover:bg-white/10">Upload .lrc or .txt
         <input type="file" accept=".txt,.lrc,text/plain" className="absolute inset-0 cursor-pointer opacity-0" aria-label="Upload lyrics file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} /></label>
     </span>
+  );
+}
+
+// Generated b-roll for this song (Veo via fal). Every video of the song cuts these on the beat.
+function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
+  const { aiVideo } = useStudio();
+  const [error, setError] = useState("");
+  const st = song.aiShotsState;
+  const running = st?.state === "running";
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => { api<Song>(`/songs/${song.songId}`).then(onChange).catch(() => {}); }, 5000);
+    return () => clearInterval(id);
+  }, [running, song.songId, onChange]);
+  async function start() {
+    setError("");
+    try { await api(`/songs/${song.songId}/ai-shots`, { method: "POST", body: JSON.stringify({ count: 8 }) }); onChange({ ...song, aiShotsState: { state: "running", done: 0, total: 8 } }); }
+    catch (e) { setError((e as Error).message); }
+  }
+  const shots = song.aiShots ?? [];
+  return (
+    <div className="rounded-2xl bg-ink p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">AI shots</p>
+          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}… (a few minutes)` : st?.state === "failed" ? `Failed: ${st.error}` : shots.length ? "Your videos are cut from these. A shot made for a line plays while it is sung." : "8 short shots written from your lyrics, generated for this song. Every video uses them."}</p>
+          {error && <p className="mt-1 text-xs text-[#f0a3ad]">{error}</p>}
+        </div>
+        {aiVideo
+          ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Generate new shots" : "Generate 8 shots"} <span className="text-xs opacity-70">~$5</span></>}</Button>
+          : <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-paper/60">AI video isn't connected yet</span>}
+      </div>
+      {running && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-leaf transition-all" style={{ width: `${Math.max(5, (st!.done / st!.total) * 100)}%` }} /></div>}
+      {shots.length > 0 && (
+        <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
+          {shots.map((s, i) => (
+            <figure key={i} className="overflow-hidden rounded-xl bg-black" title={s.prompt}>
+              <video src={`${s.src}#t=1`} muted loop playsInline preload="metadata" className="aspect-[9/16] w-full object-cover"
+                onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} />
+              {s.line && <figcaption className="truncate px-1.5 py-1 text-[10px] text-paper/60">{s.line}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

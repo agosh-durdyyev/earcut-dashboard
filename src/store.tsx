@@ -3,7 +3,7 @@ import { api, type Market, type PlanSummary, type SongSummary } from "./api";
 
 // Studio-wide selection (song, plan, markets) and lists, shared by Calendar, Agent and Songs.
 type Studio = {
-  songs: SongSummary[]; plans: PlanSummary[]; markets: Record<string, Market>; footage: boolean;
+  songs: SongSummary[]; plans: PlanSummary[]; markets: Record<string, Market>; footage: boolean; aiVideo: boolean;
   songId?: string; planId?: string; marketFilter: string[];
   setSongId(id?: string): void; setPlanId(id?: string): void; setMarketFilter(m: string[]): void;
   refresh(): Promise<void>; loaded: boolean; loadErrors: { songs: boolean; plans: boolean };
@@ -19,6 +19,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [plans, setPlans] = useState<PlanSummary[]>([]);
   const [markets, setMarkets] = useState<Record<string, Market>>({});
   const [footage, setFootage] = useState(false);
+  const [aiVideo, setAiVideo] = useState(false);
   const [songId, setSongId] = useState<string | undefined>(saved.songId);
   const [planId, setPlanId] = useState<string | undefined>(saved.planId);
   const [marketFilter, setMarketFilter] = useState<string[]>([]);
@@ -27,7 +28,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const [songsResult, plansResult, marketsResult] = await Promise.allSettled([
-      api<{ songs: SongSummary[] }>("/songs"), api<{ plans: PlanSummary[] }>("/plans"), api<{ markets: Record<string, Market>; footage?: boolean }>("/markets"),
+      api<{ songs: SongSummary[] }>("/songs"), api<{ plans: PlanSummary[] }>("/plans"), api<{ markets: Record<string, Market>; footage?: boolean; aiVideo?: boolean }>("/markets"),
     ]);
     if (songsResult.status === "fulfilled") {
       const { songs } = songsResult.value;
@@ -39,7 +40,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setPlans(plans);
       setPlanId((cur) => (cur && plans.some((x) => x.planId === cur) ? cur : plans[0]?.planId));
     }
-    if (marketsResult.status === "fulfilled") { setMarkets(marketsResult.value.markets); setFootage(!!marketsResult.value.footage); }
+    if (marketsResult.status === "fulfilled") { setMarkets(marketsResult.value.markets); setFootage(!!marketsResult.value.footage); setAiVideo(!!marketsResult.value.aiVideo); }
     setLoadErrors({ songs: songsResult.status === "rejected", plans: plansResult.status === "rejected" });
     setLoaded(true);
   }, []);
@@ -47,7 +48,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ songId, planId })); } catch { /* ignore */ } }, [songId, planId]);
 
-  return <Ctx.Provider value={{ songs, plans, markets, footage, songId, planId, marketFilter, setSongId, setPlanId, setMarketFilter, refresh, loaded, loadErrors }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ songs, plans, markets, footage, aiVideo, songId, planId, marketFilter, setSongId, setPlanId, setMarketFilter, refresh, loaded, loadErrors }}>{children}</Ctx.Provider>;
 }
 
 export function useStudio() {
