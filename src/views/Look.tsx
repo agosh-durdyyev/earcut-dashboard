@@ -76,6 +76,10 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
         <input type="checkbox" checked={!!value.aiLabel} onChange={(e) => set({ aiLabel: e.target.checked })} className="accent-leaf" />
         Show “AI-assisted” on videos
       </label>
+      <label className="flex items-center gap-2 text-xs text-paper/60">
+        <input type="checkbox" checked={!!value.lyrics} onChange={(e) => set({ lyrics: e.target.checked })} className="accent-leaf" />
+        Lyrics on screen
+      </label>
       <button type="button" onClick={() => setMore(!more)} className="text-xs font-medium text-leaf hover:underline">
         {more ? "Hide fine-tuning" : `Fine-tune the look${fixed ? ` (${fixed} fixed)` : ""}`}
       </button>

@@ -201,8 +201,8 @@ function SongDetail({ id }: { id: string }) {
         <Button variant="soft" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[["Tempo", `${Math.round(song.bpm)} BPM`], ["Length", fmtTime(song.durationSec)], ["Best part", `${fmtTime(song.hook.start)}–${fmtTime(song.hook.end)}`], ["Lyrics", song.lyrics.length ? `${song.lyrics.length} lines` : "None"]].map(([k, v]) => (
+      <div className="grid grid-cols-3 gap-3">
+        {[["Tempo", `${Math.round(song.bpm)} BPM`], ["Length", fmtTime(song.durationSec)], ["Best part", `${fmtTime(song.hook.start)}–${fmtTime(song.hook.end)}`]].map(([k, v]) => (
           <div key={k} className="rounded-2xl bg-ink p-4"><p className="text-xs text-paper/50">{k}</p><p className="mt-1 text-2xl font-bold">{v}</p></div>
         ))}
       </div>
@@ -248,11 +248,18 @@ function SongDetail({ id }: { id: string }) {
       </div>
 
       <AiShots song={song} onChange={setSong} />
+      <details className="group rounded-2xl bg-ink p-5">
+        <summary className="flex cursor-pointer list-none items-center gap-2">
+          <span className="font-semibold">Lyrics <span className="font-normal text-paper/50">(optional)</span></span>
+          <span className="text-xs text-paper/50">{song.lyrics.length ? `${song.lyrics.length} ${song.lyrics.length === 1 ? "line" : "lines"} in the best part · used to pick shots` : "none yet"}</span>
+          <span className="ml-auto text-xs text-paper/50 group-open:hidden">Show</span><span className="ml-auto hidden text-xs text-paper/50 group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-4">
       {song.lyrics.length === 0 && <FindLyrics songId={song.songId} onFound={setSong} />}
       {song.lyrics.length > 0 && (
-        <div className="rounded-2xl bg-ink p-5">
+        <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <p className="font-semibold">Lyrics</p>
+            
             {song.lyricsFrom && <span className="rounded-full bg-leaf/15 px-2.5 py-1 text-xs text-leaf">{LYRICS_FROM[song.lyricsFrom]}</span>}
             <span className="text-xs text-paper/50">{song.lyrics.length} {song.lyrics.length === 1 ? "line" : "lines"} in the best part{song.lrc ? ` · ${song.lrc.split("\n").filter((l) => /\[\d+:\d/.test(l) && l.replace(/\[[^\]]*\]/g, "").trim()).length} in the song` : ""}</span>
             <ReplaceLyrics songId={song.songId} onDone={setSong} />
@@ -265,6 +272,8 @@ function SongDetail({ id }: { id: string }) {
           </ol>
         </div>
       )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -343,7 +352,7 @@ function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">AI shots</p>
-          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}… (a few minutes)` : st?.state === "failed" ? `Failed: ${st.error}` : shots.length ? "Your videos are cut from these. A shot made for a line plays while it is sung." : "4 short shots written from your lyrics, made once for this song. Every video of the song reuses them."}</p>
+          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}… (a few minutes)` : st?.state === "failed" && !song.aiShots?.length ? "The last try didn't work. Try again." : shots.length ? "Your videos are cut from these. A shot made for a line plays while it is sung." : "4 short shots written from your lyrics, made once for this song. Every video of the song reuses them."}</p>
           {error && <p className="mt-1 text-xs text-[#f0a3ad]">{error}</p>}
         </div>
         {aiVideo
