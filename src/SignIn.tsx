@@ -63,13 +63,13 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
 
         <div className="my-auto py-12">
           <h1 className="text-[44px] font-extrabold leading-[1.05] tracking-tight">Sign in to<br />the studio</h1>
-          <p className="mt-4 max-w-sm text-paper/60">Turn one song into a release week of UGC videos, in every market you release in.</p>
+          <p className="mt-4 max-w-sm text-paper/60">Turn your song into short videos with lyrics, beat-cut footage and hooks, ready for TikTok, Reels and Shorts.</p>
 
           <p className="mb-3 mt-10 text-sm font-medium text-paper/80">Continue with</p>
           <GoogleButton onUser={onUser} />
 
           <ol className="mt-12 space-y-4 border-t border-white/10 pt-8 text-sm text-paper/70">
-            {["Upload one MP3: we find the beat and the hook", "AI writes native hooks for each market", "Get a week of videos and a posting plan"].map((s, i) => (
+            {["Add a song from a file or a link", "Pick a look: AI writes the hooks and cuts the footage", "Edit any video, then download or schedule"].map((s, i) => (
               <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-leaf/15 text-xs font-bold text-leaf">{i + 1}</span>{s}</li>
             ))}
           </ol>
@@ -84,7 +84,7 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
       {/* Right: headline + drifting sample output */}
       <section className="relative hidden flex-1 flex-col overflow-hidden px-12 pt-14 lg:flex">
         <h2 className="mx-auto max-w-2xl text-center text-[40px] font-extrabold leading-[1.1] tracking-tight">
-          One MP3 in. <span className="text-leaf">A week of videos</span> out, in every market.
+          Your song in. <span className="text-leaf">Videos people stop for</span> out.
         </h2>
         <div className="fade-y mt-10 grid flex-1 grid-cols-3 gap-4 overflow-hidden">
           <Column tiles={cols[0]} dir="up" />

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarDays, Check, Clapperboard, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
-import { api, MARKET_COLOR, TEMPLATE_LABEL, type Brief, type Plan, type Post, type PostStatus, type Video } from "../api";
+import { api, MARKET_COLOR, TEMPLATE_LABEL, type Plan, type Post, type PostStatus, type Video } from "../api";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
-import { BriefPicker, defaultBrief } from "./Look";
+import { MakeVideos } from "./MakeVideos";
 
 const DAYS = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 const STATUSES: PostStatus[] = ["draft", "approved", "scheduled", "posted"];
@@ -55,9 +55,9 @@ export default function CalendarView() {
   if (!plans.length)
     return (
       <>
-        <Empty icon={<CalendarDays />} title="Plan your first release week" text={songs.length ? "Pick a song and the markets you release in. Earcut writes native hooks and lays them out from D−3 to D+6." : "Upload a song first; Earcut finds its beat and hook, then plans the week."}
-          action={songs.length ? <Button onClick={() => setCreating(true)}><Plus size={16} /> New plan</Button> : <Button onClick={() => navigate("/songs")}>Upload a song</Button>} />
-        {creating && <NewPlan onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); refresh().then(() => setPlanId(p.planId)); }} />}
+        <Empty icon={<CalendarDays />} title="Nothing scheduled yet" text={songs.length ? "Pick a song and the markets you release in. Earcut writes native hooks and lays them out from D−3 to D+6." : "Upload a song first; Earcut finds its beat and hook, then plans the week."}
+          action={songs.length ? <Button onClick={() => setCreating(true)}><Plus size={16} /> Make videos</Button> : <Button onClick={() => navigate("/songs")}>Upload a song</Button>} />
+        {creating && <MakeVideos onClose={() => setCreating(false)} />}
       </>
     );
 
@@ -72,7 +72,7 @@ export default function CalendarView() {
           <Select label="Plan" value={planId ?? ""} onChange={setPlanId} className="w-full">
             {plans.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
           </Select>
-          <Button variant="soft" className="mt-2 w-full" onClick={() => setCreating(true)}><Plus size={16} /> New plan</Button>
+          <Button variant="soft" className="mt-2 w-full" onClick={() => setCreating(true)}><Plus size={16} /> Make videos</Button>
         </div>
         {plan && (
           <>
@@ -136,7 +136,7 @@ export default function CalendarView() {
 
       {open && plan && <Editor key={`${open.market}-${open.index}`} item={plan.markets.find((m) => m.market === open.market)!.posts[open.index] && { ...plan.markets.find((m) => m.market === open.market)!.posts[open.index], market: open.market, index: open.index }}
         release={plan.releaseDate} planId={plan.planId} onClose={() => setOpen(null)} onSave={(patch) => patchPost(open, patch)} />}
-      {creating && <NewPlan onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); refresh().then(() => setPlanId(p.planId)); }} />}
+      {creating && <MakeVideos onClose={() => setCreating(false)} />}
     </div>
   );
 }
@@ -254,53 +254,5 @@ function Editor({ item, release, planId, onClose, onSave }: { item: Item; releas
         <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
     </aside>
-  );
-}
-
-function NewPlan({ onClose, onCreated }: { onClose(): void; onCreated(p: Plan): void }) {
-  const { songs, markets, footage, songId: selected } = useStudio();
-  const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "gradient" }));
-  const [songId, setSongId] = useState(selected ?? songs[0]?.songId ?? "");
-  const [chosen, setChosen] = useState<string[]>(["RO", "ES", "TR"]);
-  const [posts, setPosts] = useState(7);
-  const [releaseDate, setReleaseDate] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function create() {
-    setBusy(true); setError("");
-    try { onCreated(await api<Plan>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: chosen, postsPerMarket: posts, releaseDate: releaseDate || undefined, brief }) })); }
-    catch (e) { setError((e as Error).message); setBusy(false); }
-  }
-  return (
-    <div role="dialog" aria-modal aria-label="New plan" className="fixed inset-0 z-20 grid place-items-center bg-black/60 p-4" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-panel p-6">
-        <div className="mb-5 flex items-center"><h2 className="text-xl font-bold">New release-week plan</h2>
-          <button onClick={onClose} disabled={busy} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button></div>
-        <div className="space-y-4">
-          <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Song</span>
-            <Select label="Song" value={songId} onChange={setSongId} className="w-full">{songs.map((s) => <option key={s.songId} value={s.songId}>{s.title ?? "Untitled"}{s.artist ? ` — ${s.artist}` : ""}</option>)}</Select></label>
-          <div><p className="mb-1.5 text-xs font-medium text-paper/50">Markets ({chosen.length})</p>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(markets).map(([code, m]) => {
-                const on = chosen.includes(code);
-                return <button key={code} onClick={() => setChosen(on ? chosen.filter((c) => c !== code) : [...chosen, code])} title={m.language}
-                  className={`min-h-10 rounded-xl px-3 text-sm font-semibold transition ${on ? "text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`} style={on ? { background: MARKET_COLOR[code] } : undefined}>{code} <span className="font-normal opacity-70">{m.name}</span></button>;
-              })}
-            </div></div>
-          <div className="grid grid-cols-2 gap-3">
-            <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Posts per market</span>
-              <input type="number" min={3} max={10} value={posts} onChange={(e) => setPosts(Number(e.target.value))} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base" /></label>
-            <label><span className="mb-1.5 block text-xs font-medium text-paper/50">Release date (optional)</span>
-              <input type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-base [color-scheme:dark]" /></label>
-          </div>
-          <div><p className="mb-1.5 text-xs font-medium text-paper/50">Creative brief: how should the videos look?</p>
-            <BriefPicker value={brief} onChange={setBrief} footage={footage} /></div>
-          {error && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
-          <Button className="w-full" disabled={busy || !songId || !chosen.length} onClick={create}>
-            {busy ? <><Spinner /> Writing hooks for {chosen.length} market{chosen.length > 1 ? "s" : ""} and directing the look… (~20 s)</> : <><Sparkles size={16} /> Plan the week</>}
-          </Button>
-        </div>
-      </div>
-    </div>
   );
 }

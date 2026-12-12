@@ -15,7 +15,7 @@ const NAV = [
   { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/brand", label: "Brand kit", icon: Palette },
 ];
-const TITLES: Record<string, string> = { "/calendar": "Release week", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit" };
+const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit" };
 
 export default function Shell({ user, onSignOut }: { user: User; onSignOut(): void }) {
   const { pathname } = useLocation();

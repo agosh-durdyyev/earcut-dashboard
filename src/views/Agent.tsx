@@ -10,21 +10,21 @@ type ChatSummary = { chatId: string; title: string; updatedAt: string };
 
 const SUGGESTIONS = [
   "Write 3 POV hooks for the selected song",
-  "Plan the release week in Romania, Spain and Turkey",
+  "Make 5 English and 5 Romanian videos for the selected song",
   "Make the videos more cinematic, with word-by-word lyrics",
   "Make the Spanish hooks more playful",
 ];
 // Composer shortcuts (like a media toolbar): each one drafts a message to finish and send.
 const QUICK: { icon: typeof Sparkles; label: string; draft?: string; to?: string }[] = [
   { icon: Link2, label: "Add song from link", to: "/songs" },
-  { icon: CalendarDays, label: "Plan release week", draft: "Plan the release week for the selected song in " },
+  { icon: CalendarDays, label: "Make videos", draft: "Make videos for the selected song in English and Romanian, " },
   { icon: Sparkles, label: "Write hooks", draft: "Write 5 hooks for the selected song that " },
   { icon: Palette, label: "Change the look", draft: "Change the look of the selected plan's videos: " },
   { icon: Clapperboard, label: "Open videos", to: "/videos" },
 ];
 const TOOL_LABEL: Record<string, string> = {
   list_songs: "Looked at your songs", get_song: "Read the song", write_hooks: "Wrote hooks", list_plans: "Looked at your plans",
-  get_plan: "Read the plan", create_plan: "Planned the release week", update_post: "Updated a post", set_release_date: "Set the release date", set_look: "Changed the video look",
+  get_plan: "Read the plan", create_plan: "Wrote the videos' hooks", update_post: "Updated a post", set_release_date: "Set the release date", set_look: "Changed the video look",
 };
 
 export default function AgentView() {
@@ -110,7 +110,7 @@ export default function AgentView() {
             {!ui.length && (
               <div className="pt-6">
                 <p className="text-lg">Hi, I'm the Earcut agent.</p>
-                <p className="mt-3 text-paper/70">I can find hooks for your song, plan the release week in every market you release in, and edit or approve posts. Choose a song or plan, then tell me what you need.</p>
+                <p className="mt-3 text-paper/70">I can find hooks for your song, write hooks and captions in English and Romanian, direct the look of your videos, and edit or approve posts. Choose a song or plan, then tell me what you need.</p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="min-h-10 rounded-xl border border-white/10 px-3 text-left text-sm text-paper/80 hover:border-leaf hover:text-paper">{s}</button>)}
                 </div>

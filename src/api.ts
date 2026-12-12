@@ -57,7 +57,7 @@ export type BrandKit = { id: string; artist: string; sourceUrl: string; palette:
 
 export const TEMPLATE_LABEL: Record<string, string> = { pov_text: "POV text", reply_to_fan: "Reply to fan", green_screen: "Green screen", lyric_react: "Lyric react" };
 export const MARKET_COLOR: Record<string, string> = {
-  RO: "#74A54D", ES: "#E0A43A", LATAM: "#D9684A", BR: "#3FA37A", TR: "#C84B5C", PL: "#8A7BD8", DE: "#5B9BD5", FR: "#4FB3BF", IT: "#B58A5A", US: "#9AA3AE",
+  RO: "#74A54D", EN: "#5B9BD5", ES: "#E0A43A", LATAM: "#D9684A", BR: "#3FA37A", TR: "#C84B5C", PL: "#8A7BD8", DE: "#5B9BD5", FR: "#4FB3BF", IT: "#B58A5A", US: "#9AA3AE",
 };
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { AlertTriangle, CalendarDays, Clapperboard, Download, Film, Mic, Package, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, Clapperboard, Download, Film, Mic, Package, RefreshCw, Sparkles } from "lucide-react";
 import { api, TEMPLATE_LABEL, type Plan, type Video } from "../api";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
@@ -37,10 +37,16 @@ export default function VideosView() {
     return v.videos;
   }, []);
 
+  // Opening a plan builds any missing videos and rebuilds ones whose post, hook or look changed.
+  const synced = useRef("");
   useEffect(() => {
     setVideos(null); setPlan(null); setError("");
     if (!planId) return;
-    Promise.all([reload(planId), api<Plan>(`/plan/${planId}`)]).then(([, p]) => setPlan(p)).catch((e) => setError(e.message));
+    Promise.all([reload(planId), api<Plan>(`/plan/${planId}`)]).then(([, p]) => {
+      setPlan(p);
+      if (synced.current !== planId) { synced.current = planId; void makeAll(p, true); }
+    }).catch((e) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, reload]);
 
   // poll while anything is rendering
@@ -51,16 +57,22 @@ export default function VideosView() {
     return () => clearInterval(t);
   }, [anyBusy, planId, reload]);
 
-  async function makeAll(target: Plan | null = plan) {
+  async function makeAll(target: Plan | null = plan, quiet = false) {
     const plan = target;
     if (!plan) return;
     setError("");
     const todo = plan.markets.flatMap((m) => m.posts.map((_, index) => ({ market: m.market, index })));
-    for (const [n, p] of todo.entries()) {
-      setBusy(`Building ${n + 1} of ${todo.length}…`);
-      try { await api<Video>("/videos", { method: "POST", body: JSON.stringify({ planId: plan.planId, ...p }) }); }
-      catch (e) { setError((e as Error).message); break; }
-    }
+    let done = 0;
+    setBusy(quiet ? "Checking videos…" : `Building 0 of ${todo.length}…`);
+    // three at a time: footage downloads dominate, the API handles the rest quickly
+    const queue = [...todo];
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      for (let p = queue.shift(); p; p = queue.shift()) {
+        try { const v = await api<Video>("/videos", { method: "POST", body: JSON.stringify({ planId: plan.planId, ...p }) }); updateVideo(v, true); }
+        catch (e) { setError((e as Error).message); }
+        setBusy(`Building ${++done} of ${todo.length}…`);
+      }
+    }));
     await reload(plan.planId);
     setBusy("");
   }
@@ -77,9 +89,13 @@ export default function VideosView() {
     catch (e) { setError((e as Error).message); }
   }
 
-  function updateVideo(video: Video) {
+  function updateVideo(video: Video, add = false) {
     if (current.current !== video.planId) return;
-    setVideos((items) => items?.map((item) => item.videoId === video.videoId && item.version <= video.version ? video : item) ?? null);
+    setVideos((items) => {
+      const list = items ?? [];
+      if (!list.some((item) => item.videoId === video.videoId)) return add ? [...list, video] : list;
+      return list.map((item) => item.videoId === video.videoId && item.version <= video.version ? video : item);
+    });
   }
 
   async function downloadPack() {
@@ -89,7 +105,7 @@ export default function VideosView() {
   }
 
   if (!loaded) return <div className="grid h-full place-items-center text-paper/50"><Spinner /></div>;
-  if (!plans.length) return <Empty icon={<Clapperboard />} title="No videos yet" text="Plan a release week first; every planned post becomes a video cut to the song's beat." action={<Button onClick={() => navigate("/calendar")}><CalendarDays size={16} /> Go to release week</Button>} />;
+  if (!plans.length) return <Empty icon={<Clapperboard />} title="No videos yet" text="Add a song, then press Make videos. Earcut writes the hooks, picks footage and cuts every video to the beat." action={<Button onClick={() => navigate("/songs")}><Sparkles size={16} /> Go to songs</Button>} />;
 
   const total = plan?.markets.reduce((n, m) => n + m.posts.length, 0) ?? 0;
   const ready = videos?.filter((v) => v.downloadUrl).length ?? 0;
@@ -106,7 +122,7 @@ export default function VideosView() {
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
-          {!!videos?.length && <Button variant="soft" onClick={() => makeAll()} disabled={!!busy || !plan}><RefreshCw size={16} /> Sync with plan</Button>}
+          {!!videos?.length && <Button variant="soft" onClick={() => makeAll()} disabled={!!busy || !plan}><RefreshCw size={16} /> Rebuild</Button>}
           {!!videos?.length && <Button variant="soft" onClick={renderAll} disabled={!needsRender}><Film size={16} /> Render all MP4s</Button>}
           {videos?.length ? <Button onClick={downloadPack} disabled={!ready}><Package size={16} /> Download pack{ready ? ` (${ready})` : ""}</Button>
             : <Button onClick={() => makeAll()} disabled={!!busy || !plan}><Sparkles size={16} /> Make all videos</Button>}

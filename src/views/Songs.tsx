@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { CalendarDays, Link2, Music2, Pause, Play, Sparkles, Upload } from "lucide-react";
+import { Clapperboard, Link2, Music2, Pause, Play, Sparkles, Upload } from "lucide-react";
 import { api, API, ApiError, fmtTime, type Song } from "../api";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
 import { readTags } from "../tags";
+import { MakeVideos } from "./MakeVideos";
 
 export default function SongsView() {
   const { songs, songId, setSongId, refresh, loaded } = useStudio();
@@ -136,6 +137,7 @@ function SongDetail({ id }: { id: string }) {
   const [hook, setHook] = useState<{ start: number; end: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [making, setMaking] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: "move" | "start" | "end"; x: number; start: number; end: number } | null>(null);
@@ -190,7 +192,8 @@ function SongDetail({ id }: { id: string }) {
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-full min-w-0 sm:w-auto sm:flex-1"><h2 className="text-3xl font-extrabold tracking-tight wrap-anywhere">{song.title ?? "Untitled"}</h2><p className="text-paper/60 wrap-anywhere">{song.artist}</p></div>
         <Button variant="soft" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
-        <Button onClick={() => navigate("/calendar")}><CalendarDays size={16} /> Plan release week</Button>
+        <Button onClick={() => setMaking(true)}><Clapperboard size={16} /> Make videos</Button>
+        {making && <MakeVideos songId={id} onClose={() => setMaking(false)} />}
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -204,7 +207,7 @@ function SongDetail({ id }: { id: string }) {
           <button onClick={playHook} disabled={!src} aria-label={playing ? "Pause" : "Play the hook"} className="grid h-11 w-11 place-items-center rounded-full bg-leaf text-ink disabled:opacity-40">{playing ? <Pause size={18} /> : <Play size={18} />}</button>
           <div className="min-w-0 flex-1"><p className="font-semibold">{dirty ? "Your hook" : "The hook Earcut found"} · {fmtTime(h.start)}–{fmtTime(h.end)} ({Math.round(h.end - h.start)} s)</p><p className="text-xs text-paper/50">Drag the green window to move it, or its edges to resize (5–30 s). It snaps to bar lines · {fmtTime(t)}</p></div>
           {dirty && <><Button variant="ghost" onClick={() => setHook(null)} disabled={saving}>Reset</Button><Button onClick={saveHook} disabled={saving}>{saving ? <Spinner /> : null} Save hook</Button></>}
-          {saved && !dirty && <span className="text-xs text-leaf">Saved. Press “Sync with plan” in Videos to rebuild them on the new hook.</span>}
+          {saved && !dirty && <span className="text-xs text-leaf">Saved. Videos rebuild on the new hook when you open Videos.</span>}
         </div>
         <div ref={track} className="relative h-28 touch-none select-none" onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
           <div onPointerDown={(e) => onDown(e, "move")} className="absolute inset-y-0 z-10 cursor-grab rounded-lg bg-leaf/15 ring-1 ring-leaf/60 active:cursor-grabbing" style={{ left: pct(h.start), width: pct(h.end - h.start) }}>
