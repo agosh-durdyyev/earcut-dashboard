@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeDollarSign, Check, Crown, FileText, Megaphone, Trash2, X } from "lucide-react";
+import { BadgeDollarSign, Check, Crown, FileText, Megaphone, MessageCircle, Trash2, X } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, API, type CampaignWindow, type Deal } from "../api";
 import { getToken } from "../auth";
@@ -10,10 +10,10 @@ import { PreparePlan } from "./PreparePlan";
 import { useProfile, type ArtistProfile } from "../profile";
 
 type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string };
-type Application = { applicationId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
+type Application = { applicationId: string; artistId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
 type Offer = {
   offerId: string; deal: Deal; details: Details; budget: string | null; amount: number | null; currency: string; status: string; brandName: string;
-  mine: boolean; bid: boolean; targetName: string | null; acceptedName: string | null; acceptedByMe: boolean; planId: string | null; invoice: boolean;
+  mine: boolean; bid: boolean; targetName: string | null; targetUser: string | null; acceptedBy: string | null; acceptedName: string | null; acceptedByMe: boolean; planId: string | null; invoice: boolean;
   myApplication: { status: string; note: string | null } | null; applications: Application[];
   campaign: CampaignWindow | null; artistPaidAt: string | null;
 };
@@ -171,10 +171,11 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
                 <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/calendar"); }}>Schedule posts</Button>
               </>}
               {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Proforma invoice</Button>}
+              <MessageButton offerId={o.offerId} artistId="me" label="Message the brand" />
             </div>
           </div>
         ) : app && !o.bid ? (
-          <p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p><MessageButton offerId={o.offerId} artistId="me" label="Message the brand" /></div>
         ) : songs.length ? (
           <div className="space-y-2">
             {!!available.length && <>
@@ -183,6 +184,7 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
               <Button onClick={apply} disabled={busy || !planId} className="w-full">{busy ? <Spinner /> : o.bid ? "Accept this bid" : "Apply"}</Button>
             </>}
             <Button variant="soft" onClick={() => setPreparing(true)}>Prepare a plan for this offer</Button>
+            <MessageButton offerId={o.offerId} artistId="me" label="Ask the brand a question" />
           </div>
         ) : <Button variant="soft" onClick={() => go("/songs")}>Add a released song</Button>}
         {error && <p className="mt-2 text-xs text-[#f0a3ad]">{error}</p>}
@@ -190,6 +192,12 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
       {preparing && <PreparePlan onClose={() => setPreparing(false)} onSaved={setPick} />}
     </article>
   );
+}
+
+// Opens the inbox on this offer's conversation with one artist ("me" = the signed-in artist).
+function MessageButton({ offerId, artistId, label = "Message" }: { offerId: string; artistId: string; label?: string }) {
+  const go = useNavigate();
+  return <Button variant="soft" onClick={() => go(`/messages?offer=${offerId}&artist=${encodeURIComponent(artistId)}`)}><MessageCircle size={14} /> {label}</Button>;
 }
 
 function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) {
@@ -221,6 +229,7 @@ function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) 
               {a.songTitle && <span className="text-paper/55">with “{a.songTitle}”</span>}
               {a.note && <span className="w-full text-xs text-paper/55">“{a.note}”</span>}
               <span className="ml-auto flex items-center gap-2">
+                <MessageButton offerId={o.offerId} artistId={a.artistId} />
                 {a.status === "pending" && o.status === "open" ? <>
                   <Button variant="soft" onClick={() => act(a.applicationId, `/applications/${a.applicationId}/reject`)} disabled={!!busy}><X size={14} /> Decline</Button>
                   <Button onClick={() => act(a.applicationId, `/applications/${a.applicationId}/approve`)} disabled={!!busy}>{busy === a.applicationId ? <Spinner /> : <Check size={14} />} Approve</Button>
@@ -233,6 +242,7 @@ function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) 
       {o.status === "accepted" && <div className="mt-3 border-t border-white/[0.06] pt-3"><CampaignStatus o={o} /></div>}
       <div className="mt-3 flex flex-wrap gap-2">
         {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Proforma invoice</Button>}
+        {(o.acceptedBy || o.targetUser) && <MessageButton offerId={o.offerId} artistId={(o.acceptedBy || o.targetUser)!} label={`Message ${o.acceptedName ?? o.targetName ?? "the artist"}`} />}
         {o.status === "accepted" && !o.artistPaidAt && !confirmPayment && <Button variant="soft" onClick={() => setConfirmPayment(true)}>Record artist payment</Button>}
         {o.status === "open" && <button onClick={withdraw} className="ml-auto flex items-center gap-1 text-xs text-paper/50 hover:text-paper"><Trash2 size={13} /> Withdraw</button>}
       </div>

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, Music2, UserRound } from "lucide-react";
+import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, MessageCircle, Music2, UserRound } from "lucide-react";
 import { switchRole, type User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { Onboarding } from "./Onboarding";
@@ -12,25 +12,40 @@ import BrandView from "./views/Brand";
 import VideosView from "./views/Videos";
 import ClipsView from "./views/Clips";
 import DealsView from "./views/Deals";
+import MessagesView from "./views/Messages";
+import { api } from "./api";
 
 const NAV = [
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
+  { to: "/messages", label: "Messages", icon: MessageCircle },
   { to: "/songs", label: "Songs", icon: Music2 },
   { to: "/clips", label: "Clips", icon: Film },
   { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
-const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers" };
+const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers", "/messages": "Messages" };
 
 const BRAND_NAV = [
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
+  { to: "/messages", label: "Messages", icon: MessageCircle },
 ];
+
+// Unread message count for the rail badge (polled; the inbox itself polls faster while open).
+function useUnread() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const load = () => api<{ unread: number }>("/threads/unread").then((r) => setN(r.unread), () => {});
+    load(); const t = setInterval(load, 15000); return () => clearInterval(t);
+  }, []);
+  return n;
+}
 
 export default function Shell({ user, onSignOut, onUser }: { user: User; onSignOut(): void; onUser(u: User): void }) {
   const isBrand = user.role === "brand";
   const nav = isBrand ? BRAND_NAV : NAV;
   const [switching, setSwitching] = useState(false);
   const [editing, setEditing] = useState(false);
+  const unread = useUnread();
   async function toggleRole() {
     setSwitching(true);
     const role = isBrand ? "artist" : "brand";
@@ -50,7 +65,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
           <div className="flex flex-col gap-1.5">
             {nav.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-11 w-12 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition sm:w-16 sm:text-[10.5px] ${isActive ? "bg-paper text-ink" : "text-paper/60 hover:bg-white/[0.06] hover:text-paper"}`}>
-                <Icon size={19} strokeWidth={1.8} /><span className="w-full px-1 text-center leading-tight">{label}</span>
+                <span className="relative"><Icon size={19} strokeWidth={1.8} />{to === "/messages" && unread > 0 && <span aria-label={`${unread} unread`} className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-leaf px-1 text-[9px] font-bold text-ink">{unread > 9 ? "9+" : unread}</span>}</span><span className="w-full px-1 text-center leading-tight">{label}</span>
               </NavLink>
             ))}
           </div>
@@ -77,6 +92,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
               <Route path="/songs" element={<SongsView />} />
               <Route path="/videos" element={<VideosView />} />
               <Route path="/clips" element={<ClipsView />} />
+              <Route path="/messages" element={<MessagesView />} />
               <Route path="/deals" element={<DealsView role={isBrand ? "brand" : "artist"} />} />
               <Route path="/brand" element={<BrandView />} />
               <Route path="*" element={<Navigate to="/deals" replace />} />
