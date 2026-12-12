@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { CalendarDays, Check, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
-import { api, MARKET_COLOR, TEMPLATE_LABEL, type Plan, type Post, type PostStatus } from "../api";
+import { CalendarDays, Check, Clapperboard, LayoutGrid, List, Plus, Sparkles, X } from "lucide-react";
+import { api, MARKET_COLOR, TEMPLATE_LABEL, type Plan, type Post, type PostStatus, type Video } from "../api";
+import { Preview } from "../video/Preview";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 
@@ -132,7 +133,7 @@ export default function CalendarView() {
       </section>
 
       {open && plan && <Editor key={`${open.market}-${open.index}`} item={plan.markets.find((m) => m.market === open.market)!.posts[open.index] && { ...plan.markets.find((m) => m.market === open.market)!.posts[open.index], market: open.market, index: open.index }}
-        release={plan.releaseDate} onClose={() => setOpen(null)} onSave={(patch) => patchPost(open, patch)} />}
+        release={plan.releaseDate} planId={plan.planId} onClose={() => setOpen(null)} onSave={(patch) => patchPost(open, patch)} />}
       {creating && <NewPlan onClose={() => setCreating(false)} onCreated={(p) => { setCreating(false); refresh().then(() => setPlanId(p.planId)); }} />}
     </div>
   );
@@ -196,7 +197,16 @@ function ListView({ items, release, onOpen }: { items: Item[]; release?: string;
   );
 }
 
-function Editor({ item, release, onClose, onSave }: { item: Item; release?: string; onClose(): void; onSave(p: Partial<Post>): void }) {
+function Editor({ item, release, planId, onClose, onSave }: { item: Item; release?: string; planId: string; onClose(): void; onSave(p: Partial<Post>): void }) {
+  const [video, setVideo] = useState<Video | null>(null);
+  const [loadingVideo, setLoadingVideo] = useState(false);
+  const [videoError, setVideoError] = useState("");
+  async function preview() {
+    setLoadingVideo(true); setVideoError("");
+    try { setVideo(await api<Video>("/videos", { method: "POST", body: JSON.stringify({ planId, market: item.market, index: item.index }) })); }
+    catch (e) { setVideoError((e as Error).message); }
+    setLoadingVideo(false);
+  }
   const [hook, setHook] = useState(item.hook);
   const [caption, setCaption] = useState(item.caption);
   const [time, setTime] = useState(item.time);
@@ -209,6 +219,9 @@ function Editor({ item, release, onClose, onSave }: { item: Item; release?: stri
         <button onClick={onClose} aria-label="Close" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-paper/60 hover:bg-white/[0.06]"><X size={18} /></button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        {video ? <div className="mx-auto w-56"><Preview spec={video.spec} audioUrl={video.audioUrl} autoPlay /></div>
+          : <Button variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
+        {videoError && <p className="text-sm text-[#f0a3ad]">{videoError}</p>}
         <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Hook (first on-screen line)</span>
           <textarea value={hook} onChange={(e) => setHook(e.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-ink p-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-leaf" /></label>
         <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">Caption</span>

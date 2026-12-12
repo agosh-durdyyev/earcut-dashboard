@@ -56,3 +56,6 @@ export const MARKET_COLOR: Record<string, string> = {
   RO: "#74A54D", ES: "#E0A43A", LATAM: "#D9684A", BR: "#3FA37A", TR: "#C84B5C", PL: "#8A7BD8", DE: "#5B9BD5", FR: "#4FB3BF", IT: "#B58A5A", US: "#9AA3AE",
 };
 export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+import type { VideoSpec } from "./video/spec";
+export type Video = { videoId: string; planId: string; market: string; index: number; template: string; status: string; url?: string; version: number; spec: VideoSpec; audioUrl: string };

@@ -10,12 +10,16 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@remotion/google-fonts": "^4.0.549",
+    "@remotion/player": "^4.0.549",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.4"
+    "react-router": "^8.5.4",
+    "remotion": "^4.0.549"
   },
   "devDependencies": {
+    "@remotion/cli": "^4.0.549",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

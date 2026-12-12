@@ -6,6 +6,7 @@ import CalendarView from "./views/Calendar";
 import AgentView from "./views/Agent";
 import SongsView from "./views/Songs";
 import Soon from "./views/Soon";
+import VideosView from "./views/Videos";
 
 const NAV = [
   { to: "/calendar", label: "Release week", icon: CalendarDays },
@@ -50,7 +51,7 @@ export default function Shell({ user, onSignOut }: { user: User; onSignOut(): vo
               <Route path="/calendar" element={<CalendarView />} />
               <Route path="/agent" element={<AgentView />} />
               <Route path="/songs" element={<SongsView />} />
-              <Route path="/videos" element={<Soon kind="videos" />} />
+              <Route path="/videos" element={<VideosView />} />
               <Route path="/brand" element={<Soon kind="brand" />} />
               <Route path="*" element={<Navigate to="/calendar" replace />} />
             </Routes>
