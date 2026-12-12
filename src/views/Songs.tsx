@@ -251,6 +251,7 @@ function SongDetail({ id }: { id: string }) {
         <audio ref={audio} src={src} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
       </div>
 
+      {song.lyrics.length === 0 && <FindLyrics songId={song.songId} onFound={setSong} />}
       {song.lyrics.length > 0 && (
         <div className="rounded-2xl bg-ink p-5">
           <p className="mb-3 font-semibold">Lyrics</p>
@@ -262,6 +263,23 @@ function SongDetail({ id }: { id: string }) {
           </ol>
         </div>
       )}
+    </div>
+  );
+}
+
+function FindLyrics({ songId, onFound }: { songId: string; onFound(s: Song): void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function find() {
+    setBusy(true); setError("");
+    try { onFound(await api<Song>(`/songs/${songId}/find-lyrics`, { method: "POST" })); }
+    catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-ink p-5">
+      <div className="min-w-0 flex-1"><p className="font-semibold">No lyrics yet</p><p className="text-xs text-paper/50">{error || "We can look them up or listen to the song."}</p></div>
+      <Button onClick={find} disabled={busy}>{busy ? <><Spinner /> Finding…</> : "Find lyrics"}</Button>
     </div>
   );
 }

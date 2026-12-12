@@ -169,7 +169,6 @@ function TextLayer({ layer, spec, scene }: { layer: Extract<Layer, { type: "text
 
   // Clean captions: the label-reel look, white text straight on the footage, always at the top.
   const clean = spec.style.look?.caption === "clean" && (layer.role === "hook" || layer.role === "caption");
-  if (clean) layer = { ...layer, position: "top" }; // the body caption stays put across the cut (see "shown")
   const shown: React.CSSProperties = clean && layer.role === "caption" ? {} : style;
   const box = clean
     ? { color: "#fff", fontSize: 64, fontWeight: 800, lineHeight: 1.18, textShadow: "0 2px 4px rgba(0,0,0,0.55), 0 6px 24px rgba(0,0,0,0.45)", letterSpacing: -0.5 }
@@ -375,10 +374,10 @@ function Filter({ kind }: { kind: VideoSpec["style"]["filter"] }) {
 function VideoBrand({ voiceLabel, aiLabel }: { voiceLabel?: VoiceoverLayer["label"]; aiLabel: boolean }) {
   const tag = [aiLabel && "AI-assisted", voiceLabel].filter(Boolean).join(" · ");
   return (
-    <AbsoluteFill style={{ alignItems: "flex-start", justifyContent: "flex-start", padding: "192px 0 0 90px", pointerEvents: "none" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "2px 18px 2px 8px", borderRadius: 18, background: "rgba(0,0,0,0.62)" }}>
-        <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 202, height: 75, objectFit: "contain" }} />
-        {tag && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 14, color: "#fff", fontSize: 26, fontWeight: 700 }}>{tag}</span>}
+    <AbsoluteFill style={{ alignItems: "flex-end", justifyContent: "flex-start", padding: "64px 56px 0 0", pointerEvents: "none" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px 0 6px", borderRadius: 12, background: "rgba(0,0,0,0.35)", opacity: 0.85 }}>
+        <Img src={staticFile("brand/logo-light.png")} alt="Earcut" style={{ width: 118, height: 44, objectFit: "contain" }} />
+        {tag && <span style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 10, color: "#fff", fontSize: 20, fontWeight: 700 }}>{tag}</span>}
       </div>
     </AbsoluteFill>
   );
