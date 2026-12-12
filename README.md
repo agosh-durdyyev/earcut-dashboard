@@ -1,6 +1,6 @@
 # earcut-dashboard
 
-The **Earcut studio**: projects, templates, song setup, hooks, Release Pack grid, versions, creators. Built at HACKSTAGE 2026.
+The **Earcut studio**: projects, templates, song setup, hooks, Release Pack grid, versions, creators.
 
 ```bash
 npm install
