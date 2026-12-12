@@ -1,24 +1,12 @@
-import { GoogleButton, useAuth } from "./auth";
+import { useAuth } from "./auth";
+import SignIn from "./SignIn";
 
 export default function App() {
   const { user, ready, setUser, signOut } = useAuth();
 
   if (!ready) return <main className="min-h-screen bg-[#222222]" />;
 
-  if (!user)
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#222222] px-6 text-[#DBDAD7]">
-        <div className="w-full max-w-sm text-center">
-          <h1><img src="/brand/logo.png" alt="Earcut" className="mx-auto h-24 w-auto" /></h1>
-          <p className="mt-3 text-neutral-400">One MP3 in. A week of UGC videos out.</p>
-          <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.03] p-8">
-            <p className="mb-6 font-semibold">Sign in to the studio</p>
-            <GoogleButton onUser={setUser} />
-            <p className="mt-6 text-xs text-neutral-500">We only use your name, email and profile picture.</p>
-          </div>
-        </div>
-      </main>
-    );
+  if (!user) return <SignIn onUser={setUser} />;
 
   return (
     <main className="min-h-screen bg-[#222222] text-[#DBDAD7]">

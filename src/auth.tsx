@@ -57,14 +57,14 @@ export function GoogleButton({ onUser }: { onUser: (u: User) => void }) {
           onUser(d.user);
         },
       });
-      gid.renderButton(el.current, { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 300 });
+      gid.renderButton(el.current, { theme: "outline", size: "large", shape: "rectangular", text: "continue_with", logo_alignment: "left", width: Math.max(200, Math.min(400, el.current.offsetWidth || 360)) });
     }, 100);
     return () => clearInterval(t);
   }, [onUser]);
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div ref={el} className="min-h-[44px]" />
-      {error && <p className="max-w-xs text-center text-sm text-[#9cc97a]">{error}</p>}
+    <div className="flex w-full flex-col items-start gap-3">
+      <div ref={el} className="min-h-[44px] w-full max-w-[400px]" />
+      {error && <p className="max-w-xs text-sm text-[#9cc97a]">{error}</p>}
     </div>
   );
 }

@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+@theme {
+  --color-ink: #222222;
+  --color-panel: #2a2a2a;
+  --color-paper: #DBDAD7;
+  --color-leaf: #74A54D;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body { @apply bg-ink text-paper antialiased; }
+
+/* Sign-in showcase: columns drift slowly, content duplicated so the loop is seamless */
+@keyframes drift-up { from { transform: translateY(0) } to { transform: translateY(-50%) } }
+@keyframes drift-down { from { transform: translateY(-50%) } to { transform: translateY(0) } }
+.drift-up { animation: drift-up 60s linear infinite; }
+.drift-down { animation: drift-down 70s linear infinite; }
+.fade-y { mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+@media (prefers-reduced-motion: reduce) { .drift-up, .drift-down { animation: none } }
