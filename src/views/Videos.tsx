@@ -139,7 +139,7 @@ export default function VideosView() {
         {!videos ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
           : !videos.length ? <Empty icon={<Clapperboard />} title="Turn the plan into videos" text={`Earcut builds ${total} vertical videos from this plan, each cut to the song's bars with its hook, lyrics and end card. They preview instantly here; render MP4s when you like them.`} action={<Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
           : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-5">
               {videos.map((v) => {
                 const post = plan?.markets.find((m) => m.market === v.market)?.posts[v.index];
                 return (
@@ -153,7 +153,7 @@ export default function VideosView() {
                         <span className="ml-auto rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px]" title="Made with AI assistance. Turn on the platform's AI label when you post.">AI</span>
                       </p>
                     </figcaption>
-                    <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5">
+                    <div className="grid min-w-0 grid-cols-[repeat(3,minmax(0,1fr))_auto] gap-1.5">
                       <EditVideoText video={v} onSaved={updateVideo} />
                       <EditSequence video={v} onSaved={updateVideo} />
                       <RenderBar v={v} onRender={() => renderOne(v)} />
