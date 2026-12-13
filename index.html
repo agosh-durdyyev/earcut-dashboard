@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>try{var t=localStorage.getItem("earcut.theme");if(t==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+    <script>try{var t=localStorage.getItem("earcut.theme");if(!t){var m=document.cookie.match(/(?:^|; )earcut_theme=(light|dark)/);t=m&&m[1]}if(t==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
     <meta charset="UTF-8" />
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
