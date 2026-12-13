@@ -1,11 +1,127 @@
-# earcut-dashboard
+# How we worked: Earcut
 
-The **Earcut studio**: projects, templates, song setup, hooks, Release Pack grid, versions, creators.
+**Team Kesir:** Agageldi Durdyyev (captain) and Meylis Durdyyev
+**Built in:** about 23 hours, from the first commit on 12 Dec 2026 at 10:49 to the hand-in on 13 Dec at 10:00 (Bucharest time)
+**Live:** https://earcut.com (landing site and pitch) · https://app.earcut.com (Studio) · https://api.earcut.com (API and video engine)
+
+Earcut connects brands and artists. A brand posts an offer. An artist applies with a released song. Earcut then turns that song into short vertical videos with the product in them, cut on the beat and marked as a paid partnership. The artist posts the videos from their own account.
+
+---
+
+## 1. Setup
+
+We split the product into three repositories from the first minute, so each part could be deployed on its own:
+
+| Repo | What it is | Stack | Hosted on |
+|---|---|---|---|
+| `earcut-be` | API, song analysis, video engine, render queue, invoices | Node 24, Hono, TypeScript, Postgres, Remotion renderer, ffmpeg, yt-dlp | Railway (Docker, Postgres, 5 GB volume) |
+| `earcut-dashboard` | Studio for artists and brands | Vite, React 19, Tailwind v4, Remotion Player | Vercel |
+| `earcut-fe` | Landing site, pitch deck, legal pages | Vite, React, Tailwind | Vercel |
+
+**Accounts, data and sign-up alerts:**
+
+- **PostgreSQL** holds all the backend data: users, songs, plans, videos, offers, deals, messages and the render queue. Every row is scoped to its owner. The database runs on Railway's private network, with no public address.
+- **Google sign-in** is the only way to log in. We chose it so there are no passwords to store or reset. The Studio gets a Google ID token, and the backend verifies it and issues its own session.
+- **A Telegram bot reports new users automatically.** When someone signs up for the first time, the backend queues an alert in Postgres. The bot posts it to our team chat with the person's name, sign-up time and the running user count. The queue survives restarts and retries failed sends, so we see every sign-up as it happens without checking the database.
+
+One idea held the system together: **every video is a JSON `VideoSpec`** made of scenes and layers. The backend builds the spec. One Remotion composition draws it, both in the browser preview and in the server render. This let us change the look of videos in one place and see the result instantly in the Studio, before paying for a render.
+
+## 2. Timeline
+
+All times are 12 Dec unless marked. They come from the git history of the three repos.
+
+| Time | What happened |
+|---|---|
+| 10:49 | Scaffolded all three repos. Song analysis came first: tempo, beat grid, hook section, timed lyrics, waveform. |
+| 11:00–12:10 | Landing page, Vercel and Railway deploys, Google sign-in, Postgres with per-owner rows, logo and palette. |
+| 12:20–13:00 | Claude agent (tool loop over SSE), release calendar, the VideoSpec engine, the Remotion preview, server-side MP4 rendering with a queue that survives restarts, and a zip "pack" with `schedule.csv`. |
+| 14:56 | Checkpoint commit, then a large upgrade of the video engine: creative brief and looks, footage cut on the beat, link import. |
+| 15:00–16:40 | Editing tools: hook handles, a sequence editor, My clips, text editor, end cards. Footage sources: Pixabay, Wikimedia Commons, and the artist's own music video cut in sync. Lyrics are found automatically (LRCLIB, else ElevenLabs Scribe). We narrowed languages to English and Romanian only. |
+| 15:48 | Meylis started on the landing site's interactive layer: a voice waveform, then a liquid pointer. |
+| 17:20 | AI shots: Claude writes a shot list line by line from the lyrics, and Veo 3.1 Fast (via fal) renders them. |
+| 17:25–18:55 | **Pivot to brand deals.** Product cards and `#ad` in videos, an offers board, sign-in as artist or brand, demo accounts, then a full marketplace: detailed offers, applications with brand approval, bids for premium artists, proforma invoice PDFs. |
+| 18:00–19:10 | Pitch deck at `/pitch`, light theme, credits for every tool, footage safety rules. |
+| 19:53–20:45 | Campaign flow (dates, platform and promotion per post, payment status), artist and brand profiles (band members and fee split), onboarding per role, and messages between brand and artist. |
+| 20:15–20:35 | The landing site was rewritten brand-offer-first, with an animated Studio walkthrough in the hero. |
+| 20:42 | Meylis added the `/links` team page. |
+| 13 Dec 05:29–05:48 | Meylis fixed cuts that outran their footage clip (the video froze on the last frame), and made the theme carry across earcut.com and app.earcut.com. |
+| 13 Dec ~06:00 | Integration: we merged every working branch into `main` through pull requests, resolved the conflicts, deployed the backend and saved all unfinished work to branches. |
+
+**Totals:** 174 commits across the three repos (62 backend, 63 Studio, 49 landing site), on 13 branches.
+
+## 3. How the idea changed
+
+We let the product change during the build instead of locking it at the start. Each pivot shows in the commit history:
+
+1. **"One MP3 in, a week of videos out"** (11:05): a release-week plan for one song.
+2. **Multi-market release plans** (11:25): localized openings and a calendar per market.
+3. **A general song-to-video tool** (15:35): the per-market plan was too heavy. We kept English and Romanian, and a "Make videos" dialog replaced the release-week plan.
+4. **Brand deals** (17:25): videos with a product in them gave the product a business model. Earcut takes a small share of each deal, 10% by default.
+5. **Brand-offer-first** (20:15): the landing page and Studio now open on brand offers. The video engine is how the artist delivers the deal.
+
+## 4. How we split the work
+
+- **Agageldi:** product direction, the backend, the Studio, the pitch deck, deploys and the final merges.
+- **Meylis:** the landing site's interactive pieces (voice waveform, liquid pointer, waveform footer with the Earcut wordmark), the `/links` team page, the theme shared between both sites, and a video-engine fix for footage that froze.
+- Each of us worked on our own branch and deployed our own part. On the morning of 13 Dec we brought everything together through pull requests, one per repo. Where both of us had changed the same code, the merge kept both changes. For example, the theme now comes from a link parameter, the saved choice or a shared cookie, in that order.
+
+## 5. How we used AI tools
+
+We built with AI coding agents and treated them like fast teammates whose work we review:
+
+- **Claude Code (Claude Opus 5.5)** wrote most of the code from our instructions. 152 commits carry its `Co-Authored-By` line. Claude Sonnet 5.5 is on 5 commits and Codex on 6.
+- **Tools and skills from [agosh.space/tools](https://agosh.space/tools).** We picked the tools and agent skills we built with from this collection.
+- **An idea pool for new features.** New feature ideas went into `ideas.html` first. We weighed them there before building anything, and the features we built started from it. It's published, password-protected, at earcut.com/ideas.
+- **We set the direction; the agents did the typing.** Product decisions, copy, what to cut and what to keep were ours. Many commits are reversals we asked for after looking at the result. Examples: no "AI-assisted" badge, lyrics off by default, the artist posts from their own account, no fan accounts.
+- **A handover file** recorded the state of the project: what's live, what's on which branch, the rules and decisions already made. That way every new agent session started from the facts instead of guessing. We rewrote it when the idea changed.
+- **Inside the product,** Claude (Anthropic API, Opus 5.5) runs the Studio agent, writes the openings in each language and writes the shot lists from lyrics. Veo 3.1 Fast renders AI shots, and ElevenLabs does transcription and voiceover.
+
+## 6. Shipping and checking
+
+- **Vercel for the frontend, Railway for the backend.** Both frontends deploy to Vercel: the Studio at app.earcut.com and the landing site at earcut.com. The backend deploys to Railway as a Docker image, with its Postgres database and a volume for songs and renders, at api.earcut.com.
+- **Deploy early, deploy often.** Both were live from the first hour. We deployed many times a day; Railway records 59 backend deploys on 12 Dec alone.
+- **Checkpoints before risky changes.** For example, the 14:56 commit "Checkpoint before video engine upgrade".
+- **Branches for anything unfinished.** Campaign flow, profiles and the late catalogue work each lived on their own branch until they were ready.
+- **Testing:**
+  - API end-to-end checks and invoice renders against an in-memory Postgres (PGlite).
+  - UI screenshots at phone and desktop widths.
+  - A click-through on production after the big backend deploys.
+- **Production safety:**
+  - Before the final backend deploy, we confirmed that the code running in production matched the branch, so the deploy wouldn't remove anything live.
+  - Secrets live only in Railway, Vercel and a local `.env` that git ignores.
+
+## 7. Rules we kept
+
+- **Fictional artists, brands and data only.** Real brands next to real artists would imply partnerships that don't exist.
+- **Rights first.** A song must be released, and the artist must confirm they hold the rights; the API rejects it otherwise. Putting a song in a brand video needs permission from whoever owns the recording and whoever wrote it, so the first market is independent artists who own both.
+- **Honest labels.** Every brand video shows a "Paid partnership" tag, and its captions get `#ad`. AI-generated examples are labelled. An "AI voice" tag appears whenever a voiceover is used.
+- **Footage we may use.** Wikimedia Commons (open licences, credited), Pixabay and Pexels. Never other artists' music videos or songs, and no logos or title cards.
+- **The artist stays in control.** They edit everything and post from their own account. Earcut never posts on anyone's behalf.
+- **Bands.** The brand pays one payee, and members split the fee by their own agreement. Earcut records the split but doesn't move money.
+- **Credits.** Every tool and source is listed in `earcut-be/CREDITS.md` and in the pitch: Claude and Anthropic, Remotion, Veo via fal, ElevenLabs, LRCLIB, Wikimedia Commons, Pixabay, Pexels, yt-dlp, Google Fonts, Noto emoji and lucide.
+
+## 8. Not finished yet
+
+These are on branches, not live:
+
+- Music catalogue, calendar ideas, and drafts sent and reviewed inside message threads (`catalogue-calendar-ideas`).
+- AI product drafts on the pitch (`pitch-ai-drafts-slide`).
+
+Not built yet:
+
+- Prompts written by the artist to steer the videos.
+- Offers for creators who aren't musicians (they get a waitlist today).
+
+---
+
+## This repo: earcut-dashboard
+
+The Earcut Studio at app.earcut.com, for artists and brands. Artists get songs, video plans, the video editors, the calendar, offers and messages. Brands get offers, applications, bids and invoices.
 
 ```bash
 npm install
-cp .env.example .env   # VITE_API_URL=http://localhost:8787 (earcut-be)
+cp .env.example .env   # VITE_API_URL=http://localhost:8787 (earcut-be), VITE_GOOGLE_CLIENT_ID
 npm run dev            # http://localhost:5173
 ```
 
-API contract lives in `earcut-be/API.md`. Stack: React, Vite, Tailwind. Code written with Claude Code.
+`npm run build` also builds the Remotion bundle served at `/remotion/`. The backend renderer loads the video composition from there. `src/video/spec.ts` is a copy of the backend's VideoSpec: keep the two in sync. API contract: `earcut-be/API.md`. Stack: React 19, Vite, Tailwind v4, Remotion.
