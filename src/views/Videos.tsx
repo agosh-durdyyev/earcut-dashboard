@@ -13,7 +13,7 @@ const busyStatus = (v: Video) => v.status === "queued" || v.status === "renderin
 
 // Pitch demo: the Fizz & Co deal on "Versus" plays an ad made ahead of time with the same Higgsfield shots
 // (fictional lead, the song's 15 s hook), so the live demo doesn't wait minutes for generation.
-const DEMO_AD = { planId: "828bab50-0fa9-4ef6-8756-12eb819b4092", src: "/demo/fizz-sparkling-lime.mp4" };
+const DEMO_AD = { planId: "828bab50-0fa9-4ef6-8756-12eb819b4092", src: "/demo/fizz-sparkling-lime.mp4", product: "https://api.earcut.com/media/deal/97de279c-8e51-4fa9-8b54-2de9679aa3d3.jpg" };
 const DEMO_STEPS = ["Reading the brief and the song's hook…", "Writing the shot list from the lyrics…", "Generating shots with Higgsfield (Seedance 2.5)…", "Animating the product shot…", "Cutting every shot on the beat…", "Rendering the MP4…"];
 
 function DemoAd() {
@@ -29,13 +29,14 @@ function DemoAd() {
     <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 py-4 sm:flex-row sm:items-center">
       <div className="aspect-[9/16] w-full max-w-[420px] shrink-0 overflow-hidden rounded-2xl sm:h-[min(78vh,760px)] sm:w-auto sm:max-w-none bg-ink ring-1 ring-white/[0.08]">
         {done ? <video src={DEMO_AD.src} controls autoPlay playsInline className="h-full w-full object-cover" />
-          : <div className="grid h-full place-items-center p-6 text-center text-sm text-paper/50">{step < 0 ? <Clapperboard size={28} /> : <Spinner />}</div>}
+          : step < 0 ? <img src={DEMO_AD.product} alt="Fizz & Co Sparkling Lime, 330 ml can" className="h-full w-full bg-white object-contain" />
+          : <div className="relative h-full w-full"><img src={DEMO_AD.product} alt="" className="h-full w-full bg-white object-contain opacity-40 blur-[2px]" /><div className="absolute inset-0 grid place-items-center"><Spinner /></div></div>}
       </div>
       <div className="min-w-0 flex-1 space-y-4">
-        <div><p className="text-xs font-semibold uppercase tracking-widest text-leaf">Fizz &amp; Co · Sparkling Lime</p>
-          <h2 className="mt-1 text-2xl font-extrabold tracking-tight">15 s ad on the hook of "Versus"</h2>
-          <p className="mt-1 text-sm text-paper/60">Realistic shots with a fictional lead, the product, and the song's best 15 seconds, cut on the beat.</p></div>
-        {step < 0 ? <Button onClick={() => setStep(0)}><Sparkles size={16} /> Generate the ad</Button>
+        <div><p className="text-xs font-semibold uppercase tracking-widest text-leaf">Fizz &amp; Co · paid partnership</p>
+          <h2 className="mt-1 text-3xl font-extrabold tracking-tight">Sparkling Lime, 330 ml can</h2>
+          <p className="mt-2 text-sm text-paper/60">A 15 s vertical ad on the hook of "Versus" by The Motans: realistic shots with a fictional lead, the product, cut on the beat.</p></div>
+        {step < 0 ? <Button onClick={() => setStep(0)} className="min-h-12 px-6 text-base"><Sparkles size={18} /> Start generating</Button>
           : !done ? <div className="space-y-2" role="status">
               <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-leaf transition-all duration-700" style={{ width: `${Math.max(4, pct)}%` }} /></div>
               <ul className="space-y-1 text-sm">{DEMO_STEPS.map((s, i) => <li key={s} className={i < step ? "text-leaf" : i === step ? "text-paper" : "text-paper/35"}>{i < step ? "✓ " : i === step ? "• " : ""}{s}</li>)}</ul>
