@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { needsDemoSessionRepair, sessionForRole, type Role, type User } from "./session";
+export type { Role, User } from "./session";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:8787";
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 const KEY = "earcut.session";
 
-export type Role = "artist" | "brand";
-export type User = { sub: string; email: string; name?: string; picture?: string; role?: Role };
 type GoogleId = {
   initialize(o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string }): void;
   renderButton(el: HTMLElement, o: Record<string, unknown>): void;
@@ -25,7 +25,7 @@ export function useAuth() {
     if (!token) return setReady(true);
     fetch(`${API}/auth/me`, { headers: { authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setUser(d.user))
+      .then(async (d) => setUser(needsDemoSessionRepair(d.user) ? await switchRole(d.user.role ?? "artist", d.user) : d.user))
       .catch(() => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } })
       .finally(() => setReady(true));
   }, []);
@@ -96,7 +96,14 @@ export function DemoButton({ onUser, role }: { onUser: (u: User) => void; role: 
 }
 
 // Switch between the artist and the brand Studio.
-export async function switchRole(role: Role): Promise<void> {
-  const r = await fetch(`${API}/auth/role`, { method: "PATCH", headers: { "content-type": "application/json", authorization: `Bearer ${getToken()}` }, body: JSON.stringify({ role }) });
-  if (!r.ok) throw new Error("Couldn't switch");
+export async function switchRole(role: Role, user: User): Promise<User> {
+  return sessionForRole(user, role, {
+    request: (path, init = {}) => {
+      const headers = new Headers(init.headers);
+      const token = getToken();
+      if (token) headers.set("authorization", `Bearer ${token}`);
+      return fetch(`${API}${path}`, { ...init, headers });
+    },
+    saveToken: (token) => localStorage.setItem(KEY, token),
+  });
 }

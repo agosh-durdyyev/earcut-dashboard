@@ -5,6 +5,7 @@ import { loadFont as loadSerif } from "@remotion/google-fonts/InstrumentSerif";
 import { loadFont as loadMarker } from "@remotion/google-fonts/PermanentMarker";
 import { loadFont as loadMono } from "@remotion/google-fonts/SpaceMono";
 import type { FootageCut, Layer, Line, Scene, SpecLook, VideoSpec, VoiceoverLayer } from "./spec";
+import { frameRange } from "./timing";
 
 // One component draws any VideoSpec. Used by the browser preview (@remotion/player) and the server renderer.
 // Layout keeps text inside TikTok/Reels safe zones (top ~12%, bottom ~22%, right ~12% are covered by app UI).
@@ -32,10 +33,10 @@ export const typoCss = ({ scale: _scale, ...t }: Typo): React.CSSProperties => t
 
 export type EarcutVideoProps = { spec: VideoSpec; audioUrl?: string; voiceoverUrl?: string; audioStart?: number }; // audioStart: where this video starts in the audio file (0 for a pre-cut preview clip)
 
-export const durationFrames = (spec: VideoSpec) => Math.max(1, Math.ceil((spec.song.end - spec.song.start) * spec.format.fps));
+export const durationFrames = (spec: VideoSpec) => Math.max(1, Math.round((spec.song.end - spec.song.start) * spec.format.fps));
 
 export function EarcutVideo({ spec, audioUrl, voiceoverUrl, audioStart }: EarcutVideoProps) {
-  const { fps } = spec.format;
+  const { fps } = useVideoConfig();
   const time = useCurrentFrame() / fps;
   const voice = voiceoverUrl ? spec.voiceover : undefined;
   const narrating = !!voice && time >= voice.start && time < voice.end;
@@ -43,13 +44,13 @@ export function EarcutVideo({ spec, audioUrl, voiceoverUrl, audioStart }: Earcut
   return (
     <AbsoluteFill style={{ background: spec.style.bg[0], fontFamily, color: spec.style.text }}>
       {spec.footage?.length ? <Footage spec={spec} cuts={spec.footage} /> : null}
-      {spec.scenes.map((s) => (
-        <Sequence key={s.id} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round((s.end - s.start) * fps))} name={`${s.role} ${s.id}`}>
+      {!!spec.footage?.length && <Filter kind={spec.style.filter} />}
+      {!!spec.footage?.length && spec.style.look && <GradeOverlay look={spec.style.look} />}
+      {spec.scenes.filter((s) => frameRange(s.start, s.end, fps).durationInFrames > 0).map((s) => (
+        <Sequence key={s.id} {...frameRange(s.start, s.end, fps)} name={`${s.role} ${s.id}`}>
           <SceneView scene={s} spec={spec} narrating={narrating} voiced={!!voice} />
         </Sequence>
       ))}
-      <Filter kind={spec.style.filter} />
-      {spec.style.look && <GradeOverlay look={spec.style.look} />}
       {!spec.clean && <VideoBrand voiceLabel={voice?.label} aiLabel={!!spec.style.look?.aiLabel} />}
       {spec.partner && <PartnerTag brand={spec.partner.brand} />}
       {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round((audioStart ?? spec.song.start) * fps)} volume={volume} />}
@@ -318,7 +319,7 @@ const GRADE: Record<string, string | undefined> = {
 
 // Background clips, cut on the beat, with the look's transition on every cut and a beat pulse.
 function Footage({ spec, cuts }: { spec: VideoSpec; cuts: FootageCut[] }) {
-  const { fps } = spec.format;
+  const { fps } = useVideoConfig();
   const time = useCurrentFrame() / fps;
   const look = spec.style.look;
   const cut = [...cuts].reverse().find((c) => time >= c.from);
@@ -326,14 +327,17 @@ function Footage({ spec, cuts }: { spec: VideoSpec; cuts: FootageCut[] }) {
   const punch = look?.transition === "punch" ? interpolate(since, [0, 0.25], [0.14, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
   const flash = look?.transition === "flash" ? interpolate(since, [0, 0.16], [0.75, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
   const dip = look?.transition === "fade" ? interpolate(since, [0, 0.3], [0.7, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
-  const zoom = 1.04 + beatPulse(spec.beats, time, spec.style.pulse) + punch + (cut ? ((time - cut.from) / Math.max(0.5, cut.to - cut.from)) * 0.04 : 0);
+  // Keep the original camera motion. Applying a second zoom and a beat pulse
+  // to filmed footage made every beat look like a camera jolt and cropped detail.
+  const zoom = 1 + punch;
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: GRADE[look?.grade ?? "natural"] }}>
         {cuts.map((c, i) => {
           const from = Math.round(c.from * fps);
           const end = i === cuts.length - 1 ? durationFrames(spec) : Math.round(c.to * fps);
-          return <Sequence key={i} from={from} durationInFrames={Math.max(1, end - from)} premountFor={fps} name={`clip ${i + 1}`}>
+          if (end <= from) return null;
+          return <Sequence key={i} from={from} durationInFrames={end - from} premountFor={fps} name={`clip ${i + 1}`}>
             <OffthreadVideo src={c.src} muted trimBefore={Math.round(c.offset * fps)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           </Sequence>;
         })}

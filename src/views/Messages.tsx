@@ -3,6 +3,8 @@ import { ArrowLeft, MessagesSquare, Send } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { api } from "../api";
 import { Button, Empty, Spinner } from "../ui";
+import type { Role } from "../auth";
+import { conversationForRole, threadsForRole } from "../messaging";
 
 // Inbox between brands and artists: one conversation per offer and artist. Polls while open.
 type Thread = { offerId: string; artistId: string; product: string; brand: string; status: string; with: string; as: "brand" | "artist"; last: { body: string; at: string; mine: boolean } | null; unread: number };
@@ -15,11 +17,14 @@ const when = (iso: string) => {
   return today ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" });
 };
 
-export default function MessagesView() {
+export default function MessagesView({ role }: { role: Role }) {
   const [params, setParams] = useSearchParams();
   const offer = params.get("offer"), artist = params.get("artist");
   const [threads, setThreads] = useState<Thread[] | null>(null);
-  const loadThreads = useCallback(() => api<{ threads: Thread[] }>("/threads").then((r) => setThreads(r.threads)).catch(() => setThreads([])), []);
+  const [error, setError] = useState("");
+  const loadThreads = useCallback(() => api<{ threads: Thread[] }>("/threads").then((r) => {
+    setThreads(threadsForRole(r.threads, role)); setError("");
+  }).catch((e) => setError(e.message)), [role]);
   useEffect(() => { loadThreads(); const t = setInterval(loadThreads, POLL_MS); return () => clearInterval(t); }, [loadThreads]);
   const open = (t: Pick<Thread, "offerId" | "artistId">) => setParams({ offer: t.offerId, artist: t.artistId });
 
@@ -27,8 +32,9 @@ export default function MessagesView() {
     <div className="flex h-full min-h-0">
       <aside className={`${offer ? "hidden md:flex" : "flex"} w-full min-w-0 flex-col border-r border-white/[0.07] md:w-80`}>
         <h2 className="px-4 pb-2 pt-4 text-lg font-bold">Messages</h2>
-        {!threads ? <div className="grid flex-1 place-items-center text-paper/50"><Spinner /></div>
-          : !threads.length ? <div className="p-4"><Empty icon={<MessagesSquare />} title="No conversations yet" text="Message a brand from any offer, or an artist from their application." /></div>
+        {error && <p role="alert" className="px-4 py-2 text-sm text-red-400">{error}</p>}
+        {!threads ? !error && <div className="grid flex-1 place-items-center text-paper/50"><Spinner /></div>
+          : !threads.length ? <div className="p-4"><Empty icon={<MessagesSquare />} title="No conversations yet" text={role === "brand" ? "When artists contact you or apply to your offers, their conversations appear here. You can message an artist from their application." : "Message a brand from an offer to discuss the brief, budget or dates."} /></div>
           : <ul className="flex-1 overflow-y-auto">{threads.map((t) => {
               const active = t.offerId === offer && t.artistId === artist;
               return <li key={`${t.offerId}:${t.artistId}`}>
@@ -47,21 +53,24 @@ export default function MessagesView() {
             })}</ul>}
       </aside>
       <section className={`${offer ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
-        {offer && artist ? <Chat key={`${offer}:${artist}`} offerId={offer} artistId={artist} onBack={() => setParams({})} onSent={loadThreads} />
+        {offer && artist ? <Chat key={`${role}:${offer}:${artist}`} role={role} offerId={offer} artistId={artist} onBack={() => setParams({})} onSent={loadThreads} />
           : <div className="grid flex-1 place-items-center p-6 text-center text-sm text-paper/50">Pick a conversation.</div>}
       </section>
     </div>
   );
 }
 
-function Chat({ offerId, artistId, onBack, onSent }: { offerId: string; artistId: string; onBack(): void; onSent(): void }) {
+function Chat({ role, offerId, artistId, onBack, onSent }: { role: Role; offerId: string; artistId: string; onBack(): void; onSent(): void }) {
   const [c, setC] = useState<Conversation | null>(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const path = `/threads/${offerId}/${encodeURIComponent(artistId)}`;
-  const load = useCallback(() => api<Conversation>(path).then((r) => { setC(r); setError(""); }).catch((e) => setError(e.message)), [path]);
+  const path = `/threads/${encodeURIComponent(offerId)}/${encodeURIComponent(artistId)}`;
+  const load = useCallback(() => api<Conversation>(path).then((r) => {
+    try { setC(conversationForRole(r, role)); setError(""); }
+    catch (e) { setC(null); setError((e as Error).message); }
+  }).catch((e) => setError(e.message)), [path, role]);
   useEffect(() => { load(); const t = setInterval(load, POLL_MS); return () => clearInterval(t); }, [load]);
   const count = c?.messages.length ?? 0;
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [count]);
@@ -69,14 +78,14 @@ function Chat({ offerId, artistId, onBack, onSent }: { offerId: string; artistId
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const body = draft.trim();
-    if (!body) return;
+    if (!body || sending || !c || c.as !== role) return;
     setSending(true);
     try { await api(path, { method: "POST", body: JSON.stringify({ body }) }); setDraft(""); await load(); onSent(); }
     catch (err) { setError((err as Error).message); }
     setSending(false);
   }
 
-  if (error && !c) return <div className="grid flex-1 place-items-center p-6 text-sm text-paper/60">{error}</div>;
+  if (error && !c) return <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center text-sm text-paper/60"><p role="alert">{error}</p><Button variant="soft" onClick={onBack}>Back to conversations</Button></div>;
   if (!c) return <div className="grid flex-1 place-items-center text-paper/50"><Spinner /></div>;
   const price = c.offer.amount !== null ? `${c.offer.currency} ${c.offer.amount.toLocaleString("en")}` : c.offer.budget;
   return (

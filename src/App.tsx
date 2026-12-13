@@ -12,7 +12,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Shell user={user} onSignOut={signOut} onUser={setUser} />
+      <Shell key={`${user.sub}:${user.role}`} user={user} onSignOut={signOut} onUser={setUser} />
     </BrowserRouter>
   );
 }
