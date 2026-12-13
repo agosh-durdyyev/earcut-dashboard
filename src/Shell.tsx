@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, MessageCircle, Music2, UserRound } from "lucide-react";
+import { BadgeDollarSign, Check, CalendarDays, Film, LogOut, MessageCircle, Music2, UserRound } from "lucide-react";
 import { switchRole, type User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { Onboarding } from "./Onboarding";
@@ -22,7 +22,6 @@ const NAV = [
   { to: "/artist", label: "Artist", icon: UserRound },
   { to: "/songs", label: "Songs", icon: Music2 },
   { to: "/clips", label: "Clips", icon: Film },
-  { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
 const TITLES: Record<string, string> = { "/artist": "Artist", "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers", "/messages": "Messages" };
