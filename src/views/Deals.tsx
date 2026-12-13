@@ -6,7 +6,7 @@ import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
 import { DealForm, dealReady, emptyDeal } from "./Deal";
-import { PreparePlan } from "./PreparePlan";
+import { defaultBrief } from "./Look";
 import { useProfile, type ArtistProfile } from "../profile";
 
 type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string; contactName?: string; contactRole?: string };
@@ -214,12 +214,10 @@ function OfferHead({ o, compact }: { o: Offer; compact?: boolean }) {
 }
 
 function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): void; group?: ArtistProfile }) {
-  const { plans, songs, setPlanId, refresh } = useStudio();
+  const { songs, markets, footage, setPlanId, refresh } = useStudio();
   const go = useNavigate();
-  const available = plans.filter((p) => p.songId && !p.offerAccepted);
   const [picked, setPick] = useState("");
-  const planId = available.some((p) => p.planId === picked) ? picked : available[0]?.planId ?? "";
-  const [preparing, setPreparing] = useState(false);
+  const songId = songs.some((s) => s.songId === picked) ? picked : songs[0]?.songId ?? "";
   const [applying, setApplying] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -227,8 +225,13 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
   async function apply() {
     setBusy(true); setError("");
     try {
-      const { result } = await api<{ result: string }>(`/offers/${o.offerId}/apply`, { method: "POST", body: JSON.stringify({ planId, note }) });
-      if (result === "accepted") await refresh();
+      // The artist picks a song; the campaign plan behind the application is made here, sized to the offer.
+      // A fresh plan per application: a plan can back only one accepted offer.
+      const market = "RO" in markets ? "RO" : Object.keys(markets)[0] ?? "RO";
+      const posts = Math.min(10, Math.max(1, o.details?.deliverables ?? 5));
+      const plan = await api<{ planId: string }>("/plan", { method: "POST", body: JSON.stringify({ songId, markets: [market], postsPerMarket: posts, brief: { ...defaultBrief(), background: footage ? "footage" : "clips" } }) });
+      await api<{ result: string }>(`/offers/${o.offerId}/apply`, { method: "POST", body: JSON.stringify({ planId: plan.planId, note }) });
+      await refresh();
       onChange();
     }
     catch (e) { setError((e as Error).message); }
@@ -260,27 +263,25 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
           <div className="flex items-center justify-between gap-2"><p className="text-sm">{app.status === "pending" ? <span className="text-paper/70">Applied · waiting for the brand</span> : app.status === "approved" ? <span className="text-leaf">Approved</span> : <span className="text-paper/50">Declined</span>}</p>{ask}</div>
         ) : !songs.length ? (
           <div className="flex gap-2"><Button variant="soft" className="flex-1" onClick={() => go("/songs")}>Add a released song</Button>{ask}</div>
-        ) : applying && available.length ? (
+        ) : applying ? (
           <div className="space-y-2">
-            <Select label="Song" value={planId} onChange={setPick} className="w-full">{available.map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}</Select>
+            <Select label="Song" value={songId} onChange={setPick} className="w-full">{songs.map((s) => <option key={s.songId} value={s.songId}>{s.title ?? "Untitled"}{s.artist ? ` · ${s.artist}` : ""}</option>)}</Select>
             {!o.bid && <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="A note to the brand (optional)" className={FIELD} />}
             <div className="flex gap-2">
-              <Button onClick={apply} disabled={busy || !planId} className="flex-1">{busy ? <Spinner /> : o.bid ? "Accept bid" : "Send application"}</Button>
+              <Button onClick={apply} disabled={busy || !songId} className="flex-1">{busy ? <><Spinner /> Preparing…</> : o.bid ? "Accept bid" : "Send application"}</Button>
               <Button variant="ghost" onClick={() => setApplying(false)} disabled={busy}>Cancel</Button>
             </div>
-            <button onClick={() => setPreparing(true)} className="text-xs text-paper/55 underline-offset-2 hover:text-paper hover:underline">Or prepare a new plan for this offer</button>
+            {busy && <p className="text-xs text-paper/55">Planning the videos for this offer. This takes a few seconds.</p>}
           </div>
         ) : (
           <div className="flex gap-2">
-            {available.length ? <Button onClick={() => setApplying(true)} className="flex-1">{o.bid ? "Accept this bid" : "Apply"}</Button>
-              : <Button variant="soft" onClick={() => setPreparing(true)} className="flex-1">Prepare a plan for this offer</Button>}
+            <Button onClick={() => setApplying(true)} className="flex-1">{o.bid ? "Accept this bid" : "Apply"}</Button>
             {ask}
           </div>
         )}
         {error && <p className="mt-2 text-xs text-[#f0a3ad]">{error}</p>}
         </div>
       </div>
-      {preparing && <PreparePlan onClose={() => setPreparing(false)} onSaved={(id) => { setPick(id); setApplying(true); }} />}
     </article>
   );
 }

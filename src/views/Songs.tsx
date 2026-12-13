@@ -336,6 +336,7 @@ function ReplaceLyrics({ songId, onDone }: { songId: string; onDone(s: Song): vo
 
 // Generated b-roll for this song (Veo via fal). Every video of the song cuts these on the beat.
 function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
+  const navigate = useNavigate();
   const { aiVideo, plans } = useStudio();
   const unlocked = plans.some((p) => p.songId === song.songId && p.offerAccepted);
   const [error, setError] = useState("");
@@ -362,7 +363,7 @@ function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
           {error && <p className="mt-1 text-xs text-[#f0a3ad]">{error}</p>}
         </div>
         {!unlocked
-          ? <span className="text-xs text-paper/60">An accepted brand offer unlocks AI shots.</span>
+          ? <Button variant="soft" onClick={() => navigate("/deals")}>Apply to a brand offer to unlock AI shots</Button>
           : aiVideo
           ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Regenerate" : "Generate 4 shots"} <span className="text-xs opacity-70">~$1.60</span></>}</Button>
           : <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-paper/60">AI video isn't connected yet</span>}
