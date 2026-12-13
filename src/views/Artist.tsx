@@ -15,7 +15,8 @@ const ARTIST = {
 };
 
 export default function ArtistView() {
-  const { songs } = useStudio();
+  // Only the artist's own songs (the demo account also holds other roster songs).
+  const songs = useStudio().songs.filter((s) => /motans/i.test(`${s.artist ?? ""} ${s.title ?? ""}`));
   return (
     <div className="space-y-6 p-4 sm:p-8">
       <div className="flex flex-wrap items-end gap-4">
