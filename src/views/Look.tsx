@@ -20,22 +20,19 @@ export const VIBES: Vibe[] = [
   { id: "dark", name: "Dark", line: "Black and white, flashes", bg: "linear-gradient(160deg,#050505,#3a3a3a 55%,#bdbdbd)", font: "condensed", textCase: "upper" },
 ];
 
-const OPTIONS: { key: keyof Brief; label: string; items: [string, string][] }[] = [
-  { key: "lyricStyle", label: "Lyrics on screen", items: [["wipe", "Line wipe"], ["karaoke", "Karaoke"], ["kinetic", "Kinetic words"], ["stack", "Word stack"]] },
-  { key: "font", label: "Typography", items: [["bold", "Bold sans"], ["condensed", "Poster"], ["editorial", "Serif italic"], ["marker", "Marker"], ["mono", "Typewriter"]] },
-  { key: "grade", label: "Colour grade", items: [["natural", "Natural"], ["film", "Film"], ["bw", "B&W"], ["teal_orange", "Teal & orange"], ["vhs", "VHS"], ["dream", "Dream glow"], ["vivid", "Vivid"]] },
-  { key: "pace", label: "Cutting pace", items: [["calm", "Calm"], ["groove", "Groove"], ["frantic", "Frantic"]] },
-  { key: "caption", label: "Opening line", items: [["clean", "Clean text"], ["box", "White box"]] },
-];
-export const optionLabel = (key: string, value: string) => OPTIONS.find((o) => o.key === key)?.items.find(([v]) => v === value)?.[1] ?? value;
+const LOOK_LABELS: Record<string, Record<string, string>> = {
+  font: { bold: "Bold sans", condensed: "Poster", editorial: "Serif italic", marker: "Marker", mono: "Typewriter" },
+  grade: { natural: "Natural", film: "Film", bw: "B&W", teal_orange: "Teal & orange", vhs: "VHS", dream: "Dream glow", vivid: "Vivid" },
+  pace: { calm: "Calm", groove: "Groove", frantic: "Frantic" },
+};
+const optionLabel = (key: string, value: string) => LOOK_LABELS[key]?.[value] ?? value;
+const FOOTAGE_LABELS = { footage: "Stock footage", clips: "My clips", ai: "AI shots", gradient: "Choose footage" };
 
 export const defaultBrief = (): Brief => ({ vibe: "auto", font: "auto", lyricStyle: "auto", grade: "auto", pace: "auto", caption: "auto", background: "footage", aiLabel: false });
 
 export function BriefPicker({ value, onChange, footage }: { value: Brief; onChange(b: Brief): void; footage: boolean }) {
   const { aiVideo } = useStudio();
-  const [more, setMore] = useState(false);
   const set = (patch: Partial<Brief>) => onChange({ ...value, ...patch });
-  const fixed = OPTIONS.filter((o) => value[o.key] !== "auto").length;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -57,44 +54,18 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-paper/50">Background</span>
+        <span className="text-xs font-medium text-paper/50">Footage</span>
         {([...(aiVideo ? ["ai"] : []), "footage", "clips"] as Brief["background"][]).map((b) => (
           <button key={b} type="button" onClick={() => set({ background: b })} aria-pressed={value.background === b} disabled={b === "footage" && !footage}
             title={b === "footage" && !footage ? "Stock footage isn't connected yet" : undefined}
             className={`min-h-9 rounded-xl px-3 text-sm font-medium transition disabled:opacity-40 ${value.background === b ? "bg-leaf text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}>
-            {b === "ai" ? "AI shots (~$1.60 once per song)" : b === "footage" ? "Stock footage" : "My clips"}
+            {FOOTAGE_LABELS[b]}
           </button>
         ))}
       </div>
-      {value.background !== "gradient" && (
-        <input value={value.footageNotes ?? ""} maxLength={300} onChange={(e) => set({ footageNotes: e.target.value || undefined })}
+      <input value={value.footageNotes ?? ""} maxLength={300} onChange={(e) => set({ footageNotes: e.target.value || undefined })}
           placeholder="What should we see? e.g. night drive, rain, sea"
           className="min-h-10 w-full rounded-xl border border-white/10 bg-ink px-3 text-sm placeholder:text-paper/30" />
-      )}
-
-      <label className="flex items-center gap-2 text-xs text-paper/60">
-        <input type="checkbox" checked={!!value.aiLabel} onChange={(e) => set({ aiLabel: e.target.checked })} className="accent-leaf" />
-        Show “AI-assisted” on videos
-      </label>
-      <label className="flex items-center gap-2 text-xs text-paper/60">
-        <input type="checkbox" checked={!!value.lyrics} onChange={(e) => set({ lyrics: e.target.checked })} className="accent-leaf" />
-        Lyrics on screen
-      </label>
-      <button type="button" onClick={() => setMore(!more)} className="text-xs font-medium text-leaf hover:underline">
-        {more ? "Hide fine-tuning" : `Fine-tune the look${fixed ? ` (${fixed} fixed)` : ""}`}
-      </button>
-      {more && OPTIONS.map((o) => (
-        <div key={o.key}>
-          <p className="mb-1 text-xs font-medium text-paper/50">{o.label}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {[["auto", "Auto"] as [string, string], ...o.items].map(([v, label]) => (
-              <button key={v} type="button" onClick={() => set({ [o.key]: v })} aria-pressed={value[o.key] === v}
-                className={`min-h-8 rounded-lg px-2.5 text-xs font-medium transition ${value[o.key] === v ? "bg-paper text-ink" : "bg-white/[0.05] text-paper/70 hover:bg-white/10"}`}
-                style={o.key === "font" && v !== "auto" ? typoCss(typo({ font: v as SpecLook["font"], textCase: "none" })) : undefined}>{label}</button>
-            ))}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -103,7 +74,10 @@ export function BriefPicker({ value, onChange, footage }: { value: Brief; onChan
 export function LookPanel({ plan, footage, onRestyled }: { plan: Plan; footage: boolean; onRestyled(p: Plan): void }) {
   const d = plan.direction;
   const [open, setOpen] = useState(false);
-  const [brief, setBrief] = useState<Brief>(plan.brief ?? defaultBrief());
+  const [brief, setBrief] = useState<Brief>(() => {
+    const saved = plan.brief ?? defaultBrief();
+    return saved.background === "gradient" ? { ...saved, background: footage ? "footage" : "clips" } : saved;
+  });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   async function apply(fresh: boolean) {
@@ -121,7 +95,7 @@ export function LookPanel({ plan, footage, onRestyled }: { plan: Plan; footage: 
           <p className="mt-0.5 text-sm text-paper/60">{d ? d.rationale : "Pick a look for these videos."}</p>
           {d && (
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-              {[optionLabel("lyricStyle", d.lyricStyle), optionLabel("font", d.font), optionLabel("grade", d.grade), optionLabel("pace", d.pace), d.background === "footage" ? "Stock footage" : d.background === "clips" ? "My clips" : "Colour"].map((t) => (
+              {[optionLabel("font", d.font), optionLabel("grade", d.grade), optionLabel("pace", d.pace), FOOTAGE_LABELS[d.background]].map((t) => (
                 <span key={t} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-paper/70">{t}</span>
               ))}
             </div>

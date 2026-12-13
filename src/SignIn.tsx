@@ -7,12 +7,12 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
     <main className="flex min-h-screen bg-ink text-paper lg:h-screen lg:overflow-hidden lg:p-3">
       {/* Left: sign-in card */}
       <section className="flex w-full flex-col bg-panel px-6 py-10 sm:px-14 lg:max-w-[600px] lg:overflow-y-auto lg:rounded-3xl lg:py-12">
-        <a href="https://earcut.com" aria-label="Earcut home"><img src="/brand/logo.png" alt="Earcut" className="h-14 w-auto" /></a>
+        <a href="https://earcut.com" aria-label="Earcut home"><img src="/brand/logo.png" alt="Earcut" className="h-14 w-auto light:hidden" /><img src="/brand/logo-dark.png" alt="Earcut" className="hidden h-14 w-auto light:block" /></a>
 
         <div className="my-auto py-12">
           <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-paper/45">Earcut studio · sign in</p>
           <h1 className="mt-3 text-[40px] font-extrabold leading-[1.05] tracking-tight">Sign in to<br />the studio</h1>
-          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post offers to artists. They accept, Earcut makes the videos with your product in them." : "Pick brand offers that fit your music. Earcut makes the videos with your song and their product; you post them and get paid."}</p>
+          <p className="mt-4 max-w-sm text-paper/60">{role === "brand" ? "Post a video offer and find an artist. Once you have a deal, Earcut makes the videos with your product." : "Find a brand offer that fits your music. Once you have a deal, Earcut makes videos with your song and the brand's product."}</p>
 
           <p className="mb-3 mt-10 text-sm font-semibold text-paper/85">I am</p>
           <div role="radiogroup" aria-label="I am" className="grid max-w-[400px] grid-cols-2 gap-3">
@@ -31,7 +31,7 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
             <DemoButton onUser={onUser} role={role} />
           </div>
 
-          <Flow steps={role === "brand" ? ["Post an offer", "Approve an artist", "Videos with your product", "Invoice"] : ["Pick an offer", "Apply with your song", "Earcut makes the videos", "Post with #ad", "Get paid"]} />
+          <Flow steps={role === "brand" ? ["Post an offer", "Agree with an artist", "Campaign videos", "Invoice and payment"] : ["Add a released song", "Agree on an offer", "Get campaign videos", "Schedule and post", "Get paid"]} />
         </div>
 
         <p className="text-xs leading-relaxed text-paper/45">
@@ -43,7 +43,7 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
       {/* Right: campaign examples (AI-generated images, fictional artists and brands) */}
       <section className="relative hidden flex-1 flex-col overflow-hidden px-12 pt-14 lg:flex">
         <h2 className="mx-auto max-w-2xl text-center text-[40px] font-extrabold leading-[1.1] tracking-tight">
-          Short videos built around <span className="text-leaf">your song.</span>
+          Short videos where <span className="text-leaf">brands meet artists.</span>
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-center text-paper/60">Brands test products with an artist's audience before paying for a full shoot.</p>
         <div className="fade-y mt-8 grid flex-1 grid-cols-3 gap-4 overflow-hidden">
@@ -71,15 +71,15 @@ function CampaignColumn({ items, dir }: { items: (typeof CAMPAIGNS)[number][]; d
     <div className="overflow-hidden">
       <div className={`flex flex-col gap-4 ${dir === "up" ? "drift-up" : "drift-down"}`}>
         {[...items, ...items].map((c, i) => (
-          <figure key={i} className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
+          <figure key={i} className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-[#000] ring-1 ring-white/10">
             <img src={c.img} alt={`AI-generated example: a fictional artist with ${c.brand} ${c.product}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/70" />
-            <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5 text-[10px] font-semibold text-white">
-              <span className="rounded-md bg-black/55 px-2 py-1">AI-generated</span>
+            <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5 text-[10px] font-semibold text-[#fff]">
+              <span className="rounded-full bg-[#36271f]/85 px-1.5 py-px text-[9px] font-medium leading-4 text-[#f4dfc8]">AI-generated</span>
               <span className="rounded-md bg-black/55 px-2 py-1">Paid partnership</span>
             </div>
-            <p className="absolute inset-x-4 top-[38%] text-center text-xl font-extrabold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">{c.line}</p>
-            <figcaption className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-black">
+            <p className="absolute inset-x-4 top-[38%] text-center text-xl font-extrabold leading-tight text-[#fff] drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">{c.line}</p>
+            <figcaption className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-[#fff] px-3 py-2 text-[#000]">
               <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-wider text-black/50">{c.brand}</span><span className="block truncate text-sm font-bold">{c.product}</span></span>
             </figcaption>
           </figure>

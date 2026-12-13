@@ -53,29 +53,34 @@ export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: 
   const [drag, setDrag] = useState(false);
   const [filled, setFilled] = useState<{ source: string; title?: string; artist?: string } | null>(null);
   const [link, setLink] = useState("");
-  const [rights, setRights] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [releaseLink, setReleaseLink] = useState("");
   const [importing, setImporting] = useState(false);
   const platform = /spotify\.com/i.test(link) ? "spotify" : /soundcloud\.com/i.test(link) ? "soundcloud" : /youtu\.?be/i.test(link) ? "youtube" : "";
   const [linkError, setLinkError] = useState("");
   async function importLink(e: React.FormEvent) {
     e.preventDefault();
-    if (platform !== "spotify" && !rights) { setLinkError("Tick “I own the rights to this song” first."); return; }
+    if (platform !== "spotify" && !confirmed) return;
     setImporting(true); setLinkError("");
+    const url = /^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`;
     try {
-      const s = await api<Song>("/analyze-link", { method: "POST", body: JSON.stringify({ url: /^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`, rights, lyrics: lyrics.trim() || undefined }) });
+      const s = await api<Song>("/analyze-link", { method: "POST", body: JSON.stringify({ url, rights: confirmed, released: confirmed, lyrics: lyrics.trim() || undefined }) });
       onDone(s.songId);
     } catch (err) {
       const meta = err instanceof ApiError ? (err.data.metadata as { title?: string; artist?: string; lyrics?: string } | undefined) : undefined;
       if (meta) {
         setTitle(meta.title ?? ""); setArtist(meta.artist ?? "");
-        setFilled({ source: "spotify", title: meta.title, artist: meta.artist });
+        setFilled({ source: platform || "link", title: meta.title, artist: meta.artist });
+        if (platform === "spotify") setReleaseLink(url);
       }
-      setLinkError((err as Error).message);
+      if (!meta || platform !== "spotify") setLinkError((err as Error).message);
       setImporting(false);
     }
   }
   async function pick(f: File | null) {
-    setFile(f); setFilled(null);
+    setFile(f); setLinkError(""); setConfirmed(false);
+    if (filled?.source === "spotify") return;
+    setFilled(null);
     if (!f) return;
     const t = await readTags(f);
     // fill fields that are empty or still hold what we filled in last time
@@ -85,17 +90,19 @@ export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: 
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (!file || !confirmed) return;
     setBusy(true); setError("");
     const fd = new FormData();
-    fd.append("audio", file); fd.append("title", title); fd.append("artist", artist); if (lyrics.trim()) fd.append("lyrics", lyrics);
+    fd.append("audio", file); fd.append("title", title); fd.append("artist", artist);
+    fd.append("released", "true"); fd.append("rights", "true");
+    if (releaseLink) fd.append("releaseLink", releaseLink);
+    if (lyrics.trim()) fd.append("lyrics", lyrics);
     try { const s = await api<Song>("/analyze", { method: "POST", body: fd }); onDone(s.songId); }
     catch (err) { setError((err as Error).message); setBusy(false); }
   }
   return (
     <div className="mx-auto w-full max-w-xl min-w-0 space-y-4 p-4 sm:p-8">
-      {!bare && <><h2 className="text-2xl font-bold">Add a song</h2>
-      <p className="text-sm text-paper/60">We find the beat and the best 15 seconds.</p></>}
+      {!bare && <h2 className="text-2xl font-bold">Add a released song</h2>}
     <form onSubmit={(e) => (file ? submit(e) : importLink(e))}
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) { setLink(""); void pick(f); } }}
       className={`space-y-3 rounded-2xl border bg-white/[0.03] p-3 shadow-xl transition ${drag ? "border-leaf bg-leaf/10" : "border-white/10"}`}>
@@ -107,18 +114,15 @@ export function UploadForm({ onDone, bare }: { onDone(id: string): void; bare?: 
         {file
           ? <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-ink px-3 text-sm"><Music2 size={15} className="shrink-0 text-leaf" /><span className="truncate">{file.name}</span>
               <button type="button" onClick={() => { setFile(null); setFilled(null); }} aria-label="Remove file" className="ml-auto shrink-0 text-paper/50 hover:text-paper"><X size={15} /></button></div>
-          : <input value={link} onChange={(e) => setLink(e.target.value)} type="text" inputMode="url" autoComplete="off" aria-label="Song link"
+          : <input value={link} onChange={(e) => { setLink(e.target.value); setConfirmed(false); setReleaseLink(""); }} type="text" inputMode="url" autoComplete="off" aria-label="Song link"
               placeholder="Paste a YouTube, SoundCloud or Spotify link, or drop a file" className="min-h-11 min-w-0 flex-1 rounded-xl bg-ink px-3 text-base placeholder:text-paper/35" />}
-        <Button type="submit" className="min-h-11 shrink-0 px-5" disabled={file ? busy : !link.trim() || importing}>
-          {busy || importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : <Stages />}</> : "Add song"}</Button>
+        <Button type="submit" className="min-h-11 shrink-0 px-5" disabled={busy || importing || (!file && !link.trim()) || ((!!file || platform !== "spotify") && !confirmed)}>
+          {busy || importing ? <><Spinner /> {platform === "spotify" ? "Reading…" : <Stages />}</> : !file && platform === "spotify" ? "Get details" : "Add song"}</Button>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        {platform === "spotify" && !file
-          ? <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-paper/60">Spotify gives title and artist only, then add the file</span>
-          : <label className={`flex min-h-8 cursor-pointer items-center gap-2 rounded-full px-3 transition ${rights || file ? "bg-leaf/15 text-leaf" : "bg-white/[0.06] text-paper/70 hover:bg-white/10"}`}>
-              <input type="checkbox" checked={rights || !!file} disabled={!!file} onChange={(e) => setRights(e.target.checked)} className="accent-leaf" /> I own the rights</label>}
-        <span className="text-paper/40">MP3, a music video (MP4) or a link. A music video gives the best results.</span>
-      </div>
+      {file || platform !== "spotify" ? <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs text-paper/75">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="accent-leaf" /> This song is released and I have rights to use it in a brand campaign.
+      </label> : <p className="text-xs text-paper/65">Use a public Spotify track link to fill in the song details, then add the audio or music video you have rights to use.</p>}
+      {filled?.source === "spotify" && !file && <p className="text-xs text-leaf">Song details filled in. Upload the audio or music video to continue.</p>}
       {(linkError || error) && <p className="rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{linkError || error}</p>}
       {(file || filled) && <>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -198,7 +202,7 @@ function SongDetail({ id }: { id: string }) {
     <div className="space-y-6 p-4 sm:p-8">
       <div className="flex flex-wrap items-end gap-4">
         <div className="w-full min-w-0 sm:w-auto sm:flex-1"><h2 className="text-3xl font-extrabold tracking-tight wrap-anywhere">{song.title ?? "Untitled"}</h2><p className="text-paper/60 wrap-anywhere">{song.artist}</p></div>
-        <Button variant="soft" onClick={() => navigate("/agent")}><Sparkles size={16} /> Ask the agent</Button>
+        <Button variant="soft" onClick={() => navigate("/deals")}>Find a brand offer</Button>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
@@ -332,7 +336,8 @@ function ReplaceLyrics({ songId, onDone }: { songId: string; onDone(s: Song): vo
 
 // Generated b-roll for this song (Veo via fal). Every video of the song cuts these on the beat.
 function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
-  const { aiVideo } = useStudio();
+  const { aiVideo, plans } = useStudio();
+  const unlocked = plans.some((p) => p.songId === song.songId && p.offerAccepted);
   const [error, setError] = useState("");
   const st = song.aiShotsState;
   const running = st?.state === "running";
@@ -346,16 +351,19 @@ function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
     try { await api(`/songs/${song.songId}/ai-shots`, { method: "POST", body: JSON.stringify({ count: 4 }) }); onChange({ ...song, aiShotsState: { state: "running", done: 0, total: 4 } }); }
     catch (e) { setError((e as Error).message); }
   }
-  const shots = song.aiShots ?? [];
+  const generated = song.aiShots ?? [];
+  const shots = new Set(generated.map((shot) => shot.src)).size >= 4 ? generated : [];
   return (
     <div className="rounded-2xl bg-ink p-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">AI shots</p>
-          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}… (a few minutes)` : st?.state === "failed" && !song.aiShots?.length ? "The last try didn't work. Try again." : shots.length ? "Your videos are cut from these. A shot made for a line plays while it is sung." : "4 short shots written from your lyrics, made once for this song. Every video of the song reuses them."}</p>
+          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}…` : !shots.length && (st?.state === "failed" || generated.length) ? "The last batch is incomplete. Regenerate it or choose another footage source." : shots.length ? "These shots are available for this song’s campaigns." : "Generate four shots from your lyrics for this song."}</p>
           {error && <p className="mt-1 text-xs text-[#f0a3ad]">{error}</p>}
         </div>
-        {aiVideo
+        {!unlocked
+          ? <span className="text-xs text-paper/60">An accepted brand offer unlocks AI shots.</span>
+          : aiVideo
           ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Regenerate" : "Generate 4 shots"} <span className="text-xs opacity-70">~$1.60</span></>}</Button>
           : <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-paper/60">AI video isn't connected yet</span>}
       </div>
