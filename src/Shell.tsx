@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, LogOut, MessageCircle, Music2, UserRound } from "lucide-react";
+import { BadgeDollarSign, Check, CalendarDays, Clapperboard, Film, Library, LogOut, MessageCircle, Music2, UserRound } from "lucide-react";
 import { switchRole, type User } from "./auth";
 import { StudioProvider, useStudio } from "./store";
 import { Onboarding } from "./Onboarding";
 import { ThemeToggle } from "./ThemeToggle";
+import Catalogue from "./views/Catalogue";
 import CalendarView from "./views/Calendar";
 import AgentView from "./views/Agent";
 import SongsView from "./views/Songs";
@@ -16,6 +17,7 @@ import MessagesView from "./views/Messages";
 import { api } from "./api";
 
 const NAV = [
+  { to: "/catalogue", label: "Music", icon: Library },
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
   { to: "/messages", label: "Messages", icon: MessageCircle },
   { to: "/songs", label: "Songs", icon: Music2 },
@@ -23,9 +25,10 @@ const NAV = [
   { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
-const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers", "/messages": "Messages" };
+const TITLES: Record<string, string> = { "/catalogue": "Music catalogue", "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers", "/messages": "Messages" };
 
 const BRAND_NAV = [
+  { to: "/catalogue", label: "Music", icon: Library },
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
   { to: "/messages", label: "Messages", icon: MessageCircle },
 ];
@@ -87,6 +90,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
           <main className="min-h-0 flex-1">
             <Routes>
               <Route path="/" element={<Navigate to="/deals" replace />} />
+              <Route path="/catalogue" element={<Catalogue />} />
               <Route path="/calendar" element={<CalendarView />} />
               <Route path="/agent" element={<AgentView />} />
               <Route path="/songs" element={<SongsView />} />

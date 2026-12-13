@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { CalendarDays, Check, Clapperboard, LayoutGrid, List, X } from "lucide-react";
-import { api, MARKET_COLOR, TEMPLATE_LABEL, type CampaignWindow, type Channel, type Plan, type Post, type PostStatus, type Promotion, type Video } from "../api";
+import { CalendarDays, ChevronRight, Clock3, Check, Clapperboard, LayoutGrid, List, X } from "lucide-react";
+import { api, TEMPLATE_LABEL, type CampaignWindow, type Channel, type Plan, type Post, type PostStatus, type Promotion, type Video } from "../api";
+import { CalendarIdeas } from "./CalendarIdeas";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
 import { useStudio } from "../store";
@@ -10,9 +11,8 @@ import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 const STATUSES: PostStatus[] = ["draft", "approved", "scheduled", "posted"];
 const CHANNELS: Record<Channel, string> = { instagram: "Instagram Reels", tiktok: "TikTok", youtube: "YouTube Shorts" };
 const PROMOTIONS: Record<Promotion, string> = { organic: "Organic", boost: "Optional boost" };
-const STATUS_STYLE: Record<PostStatus, string> = { draft: "bg-white/30", approved: "bg-leaf", scheduled: "bg-[#5B9BD5]", posted: "bg-paper" };
 const field = "w-full rounded-xl border border-white/10 bg-ink px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-leaf";
-const dateField = `${field} min-h-11 [color-scheme:dark]`;
+const dateField = `${field} min-h-11 min-w-0 [color-scheme:dark] light:[color-scheme:light]`;
 const dateLabel = new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 type Item = Post & { market: string; index: number };
 const itemKey = ({ market, index }: Pick<Item, "market" | "index">) => `${market}-${index}`;
@@ -40,8 +40,9 @@ function CampaignCalendar({ planId }: { planId: string }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const [view, setView] = useState<"grid" | "list">("list");
   const [status, setStatus] = useState<PostStatus | "all">("all");
+  const [suggestion, setSuggestion] = useState<Pick<Post, "hook" | "caption">>();
   const [open, setOpen] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -74,7 +75,7 @@ function CampaignCalendar({ planId }: { planId: string }) {
     return save(`/plan/${planId}/posts`, { market: item.market, index: item.index, ...patch });
   }
   function closeEditor() {
-    setOpen(undefined); setError("");
+    setSuggestion(undefined); setOpen(undefined); setError("");
     requestAnimationFrame(() => trigger.current?.focus());
   }
 
@@ -93,77 +94,106 @@ function CampaignCalendar({ planId }: { planId: string }) {
       groups.set(date, group);
     }
   } else groups.set("", items);
+  const featured = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).flatMap(([, posts]) => posts).find(p => p.status === "draft");
   const scheduled = all.filter((item) => item.status === "scheduled").length;
   const posted = all.filter((item) => item.status === "posted").length;
 
   return (
-    <div className="flex h-full min-h-0 overflow-hidden">
+    <div className="flex h-full min-h-0 overflow-hidden bg-ink/50">
       <section className={`min-w-0 flex-1 flex-col ${selected ? "hidden lg:flex" : "flex"}`}>
-        <header className="shrink-0 space-y-4 border-b border-white/[0.07] p-4 sm:px-6">
+        <header className="max-h-[45%] shrink-0 space-y-3 overflow-y-auto bg-panel border-b border-white/[0.07] p-4 sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold">Campaign calendar</h2>
-              {plan?.deal && <p className="mt-1 text-sm font-medium text-leaf">Paid partnership · {plan.deal.brand}</p>}
+              <h2 className="text-2xl font-semibold tracking-tight">Campaign calendar</h2>
+              {plan?.deal && <p className="mt-1 text-sm font-medium text-leaf">{plan.deal.brand} × {plan.song.artist}</p>}
             </div>
             <Select label="Campaign" value={planId} onChange={(id) => !mutating.current && setPlanId(id)} className="w-full sm:w-64">
               {plans.filter((p) => p.offerAccepted).map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
             </Select>
           </div>
-          {plan && <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void save(`/plan/${planId}`, { campaign: { start, end } }); }}>
-            <label className="min-w-32 flex-1 text-xs text-paper/65 sm:flex-none">Campaign start
+          {plan && <details>
+            <summary className="w-fit cursor-pointer text-sm font-medium text-leaf">{campaign ? `${dateLabel.format(new Date(campaign.start))} – ${dateLabel.format(new Date(campaign.end))} · Edit dates` : "Set campaign dates"}</summary>
+            <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void save(`/plan/${planId}`, { campaign: { start, end } }); }}>
+            <label className="min-w-0 flex-1 sm:min-w-32 text-xs text-paper/65 sm:flex-none">Campaign start
               <input type="date" className={`${dateField} mt-1`} required value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
-            <label className="min-w-32 flex-1 text-xs text-paper/65 sm:flex-none">Campaign end
+            <label className="min-w-0 flex-1 sm:min-w-32 text-xs text-paper/65 sm:flex-none">Campaign end
               <input type="date" className={`${dateField} mt-1`} required value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
             </label>
-            <Button type="submit" disabled={saving || !start || !end || (start === campaign?.start && end === campaign.end)}>Save dates</Button>
-          </form>}
+            <Button type="submit" className="w-full sm:w-auto" disabled={saving || !start || !end || (start === campaign?.start && end === campaign.end)}>Save dates</Button>
+          </form></details>}
         </header>
         {plan && <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
-          <p className="text-xs text-paper/65">{all.length} posts · {scheduled} scheduled · {posted} posted</p>
+          <div className="flex items-center gap-4 text-xs text-paper/75 tabular-nums">
+            <strong className="text-sm text-paper">{all.length} {all.length === 1 ? "post" : "posts"}</strong>
+            <span>{scheduled} scheduled</span><span>{posted} posted</span>
+          </div>
           <div className="flex items-center gap-2">
             <Select label="Filter by status" value={status} onChange={(value) => setStatus(value as typeof status)}><option value="all">All posts</option>{STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</Select>
+            <div className="flex rounded-xl border border-white/10 bg-panel p-1">
             <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-sel aria-pressed:text-on-sel"><LayoutGrid size={16} /></button>
             <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-sel aria-pressed:text-on-sel"><List size={16} /></button>
+            </div>
           </div>
         </div>}
         {error && !selected && <div role="alert" className="mx-4 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error} {!plan && <Button variant="soft" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Retry</Button>}</div>}
         {!plan ? !error && <div className="grid flex-1 place-items-center"><Spinner /></div> : (
-          <div className={`min-h-0 flex-1 overflow-y-auto p-4 sm:px-6 ${view === "grid" ? "grid auto-rows-min items-start gap-3 md:grid-cols-2 xl:grid-cols-3" : "space-y-3"}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto p-4 sm:px-6 ${view === "grid" && campaign ? `grid auto-rows-min items-start gap-3 ${selected ? "2xl:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-3"}` : "space-y-3"}`}>
+            {!selected && featured && <CalendarIdeas plan={plan} item={featured} onChoose={(idea) => {
+              trigger.current = document.activeElement as HTMLElement;
+              setSuggestion(idea); setOpen(itemKey(featured));
+            }} />}
             {[...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, posts]) => (
-              <section key={date} className={`space-y-2 rounded-2xl border p-3 ${over === date && date ? "border-leaf bg-leaf/10" : "border-white/10 bg-ink/40"}`}
+              <section key={date} className={`day-block ${over === date && date ? "rounded-xl ring-2 ring-leaf" : ""}`}
                 onDragOver={(e) => { if (date && dragged.current && !saving) { e.preventDefault(); setOver(date); } }}
                 onDrop={(e) => { e.preventDefault(); const item = dragged.current; dragged.current = null; setOver(""); if (date && item) void patchPost(item, { scheduledDate: date }); }}>
-                <h3 className="text-sm font-semibold text-paper/85">{date ? dateLabel.format(new Date(date)) : "Posts without dates"}{date && date === campaign?.start && <small className="ml-2 text-leaf">Start</small>}{date && date === campaign?.end && <small className="ml-2 text-leaf">End</small>}</h3>
+                <h3 className="mb-3 mt-1 flex items-center gap-2 text-sm font-semibold">
+                  {date ? dateLabel.format(new Date(date)) : "Unscheduled"}
+                  <span className="text-xs font-medium tabular-nums text-paper/60">{posts.length}</span>
+                  {date && date === campaign?.start && <small className="text-leaf">Start</small>}
+                  {date && date === campaign?.end && <small className="text-leaf">End</small>}
+                </h3>
+                <div className={view === "grid" && !date ? "post-grid" : "post-list"}>
                 {[...posts].sort((a, b) => a.time.localeCompare(b.time)).map((item) => (
                   <button type="button" key={itemKey(item)} draggable={!!date && !saving} onDragStart={(e) => { dragged.current = item; e.dataTransfer.setData("text/plain", itemKey(item)); }} onDragEnd={() => { dragged.current = null; setOver(""); }}
-                    onClick={() => { trigger.current = document.activeElement as HTMLElement; setOpen(itemKey(item)); }} aria-pressed={itemKey(item) === open}
-                    className="w-full rounded-xl border border-white/10 bg-ink px-3 py-2.5 text-left hover:border-white/30 focus-visible:outline-2 focus-visible:outline-leaf aria-pressed:border-leaf/70"
-                    style={{ borderLeft: `3px solid ${MARKET_COLOR[item.market] ?? "#9AA3AE"}` }}>
-                    <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-paper/65"><MarketBadge code={item.market} small />{item.time}<span className="ml-auto flex items-center gap-1 capitalize"><span className={`size-1.5 rounded-full ${STATUS_STYLE[item.status]}`} />{item.status}</span></span>
-                    <span className="line-clamp-2 text-sm font-semibold">{item.hook}</span>
-                    <span className="mt-1 block text-xs text-paper/55">{item.platform ? CHANNELS[item.platform] : "Choose platform"} · {PROMOTIONS[item.promotion ?? "organic"]}</span>
+                    onClick={() => { trigger.current = document.activeElement as HTMLElement; setSuggestion(undefined); setOpen(itemKey(item)); }} aria-pressed={itemKey(item) === open}
+                    className="post-row">
+                    <span className="post-time"><Clock3 size={14} />{item.time}</span>
+                    <span className="post-copy">
+                      <span className="line-clamp-2 font-semibold tracking-[-0.01em]">{item.hook}</span>
+                      <span className="post-meta">
+                        <MarketBadge code={item.market} small />
+                        <span>{item.platform ? CHANNELS[item.platform] : TEMPLATE_LABEL[item.template] ?? item.template}</span>
+                        {item.promotion === "boost" && <span>· Boost</span>}
+                      </span>
+                    </span>
+                    <span className="post-state" data-status={item.status}>{item.status}</span>
+                    <ChevronRight className="post-chevron" size={16} />
                   </button>
                 ))}
-                {!posts.length && <p className="text-xs text-paper/50">No posts scheduled</p>}
+                {!posts.length && <p className="p-4 text-xs text-paper/65">No posts scheduled</p>}
+                </div>
               </section>
             ))}
           </div>
         )}
       </section>
-      {selected && <PostEditor key={itemKey(selected)} item={selected} campaign={campaign} brand={plan?.deal?.brand} planId={planId} onClose={closeEditor} onSave={(patch) => patchPost(selected, patch)} saving={saving} error={error} />}
+      {selected && plan && <PostEditor plan={plan} suggestion={suggestion} key={itemKey(selected)} item={selected} campaign={campaign} onClose={closeEditor} onSave={(patch) => patchPost(selected, patch)} saving={saving} error={error} />}
     </div>
   );
 }
 
-function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, error }: { item: Item; campaign?: CampaignWindow; brand?: string; planId: string; onClose(): void; onSave(p: Partial<Post>): Promise<boolean>; saving: boolean; error: string }) {
+function PostEditor({ plan, suggestion, item, campaign, onClose, onSave, saving, error }: { plan: Plan; suggestion?: Pick<Post, "hook" | "caption">; item: Item; campaign?: CampaignWindow; onClose(): void; onSave(p: Partial<Post>): Promise<boolean>; saving: boolean; error: string }) {
   const { markets } = useStudio();
+  const { planId, deal } = plan;
+  const brand = deal?.brand;
   const heading = useRef<HTMLHeadingElement>(null);
   const [video, setVideo] = useState<Video | null>(null);
   const [loadingVideo, setLoadingVideo] = useState(false);
   const [videoError, setVideoError] = useState("");
-  const [hook, setHook] = useState(item.hook);
-  const [caption, setCaption] = useState(item.caption);
+  const [hook, setHook] = useState(suggestion?.hook ?? item.hook);
+  const [caption, setCaption] = useState(suggestion?.caption ?? item.caption);
+  const [previous, setPrevious] = useState<Pick<Post, "hook" | "caption"> | undefined>(suggestion ? item : undefined);
   const [time, setTime] = useState(item.time);
   const defaultDate = campaign ? postDate(campaign, item) : "";
   const [date, setDate] = useState(defaultDate);
@@ -186,11 +216,11 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
     const patch: Partial<Post> = { hook: hook.trim(), caption: caption.trim(), time, status, promotion };
     if (date && date !== defaultDate) patch.scheduledDate = date;
     if (platform) patch.platform = platform;
-    if (await onSave(patch) && textChanged) setVideo(null);
+    if (await onSave(patch)) { setPrevious(undefined); if (textChanged) setVideo(null); }
   }
 
   return (
-    <aside aria-labelledby="calendar-post-heading" className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel lg:w-[23rem] lg:flex-none lg:border-l lg:border-white/[0.07]"
+    <aside aria-labelledby="calendar-post-heading" className="flex min-h-0 min-w-0 flex-1 flex-col bg-panel lg:w-[26rem] lg:flex-none lg:border-l lg:border-white/[0.07]"
       onKeyDown={(e) => { if (e.key === "Escape" && e.target instanceof Element && !e.target.closest("dialog")) onClose(); }}>
       <header className="flex shrink-0 items-center gap-2 border-b border-white/[0.07] px-4 py-2.5">
         <MarketBadge code={item.market} />
@@ -199,6 +229,15 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
       </header>
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
         <fieldset disabled={saving} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          {previous ? <div className="flex items-center justify-between gap-2 rounded-xl bg-leaf/10 px-3 text-sm" role="status">
+            Suggested copy applied
+            <button type="button" className="min-h-11 font-semibold underline" onClick={() => { setHook(previous.hook); setCaption(previous.caption); setPrevious(undefined); }}>Undo</button>
+          </div> : <CalendarIdeas plan={plan} item={{ ...item, platform: platform || undefined }} editing onChoose={(idea) => {
+            setPrevious({ hook, caption }); setHook(idea.hook); setCaption(idea.caption);
+          }} />}
+          <label className="block text-xs text-paper/65">Opening line<textarea required maxLength={200} value={hook} onChange={(e) => setHook(e.target.value)} rows={2} className={`${field} mt-1 block`} /></label>
+          <label className="block text-xs text-paper/65">Caption<textarea maxLength={500} value={caption} onChange={(e) => setCaption(e.target.value)} rows={3} className={`${field} mt-1 block`} /></label>
+          <h3 className="border-t border-white/10 pt-4 text-sm font-semibold">Publishing</h3>
           <div className="grid grid-cols-2 gap-3">
             <label className="min-w-0 text-xs text-paper/65">Post date
               <input type="date" required={!!campaign} disabled={!campaign} value={date} min={campaign?.start} max={campaign?.end} onChange={(e) => setDate(e.target.value)} className={`${dateField} mt-1 disabled:opacity-40`} />
@@ -217,11 +256,9 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
             </label>
           </div>
           <p className="text-xs text-paper/55">{markets[item.market]?.tz?.replaceAll("_", " ")}{promotion === "boost" ? " · Boost the published post on the selected platform." : ""}</p>
-          {video ? <div className="mx-auto w-48 max-w-full space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
-            : <Button type="button" variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
+          {video && !textChanged ? <div className="mx-auto w-48 max-w-full space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
+            : <Button type="button" variant="soft" className="w-full" onClick={preview} disabled={loadingVideo || textChanged}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} {textChanged ? "Save changes to preview" : "Preview video"}</Button>}
           {videoError && <p role="alert" className="text-sm text-[#f0a3ad]">{videoError}</p>}
-          <label className="block text-xs text-paper/65">Opening line<textarea required maxLength={200} value={hook} onChange={(e) => setHook(e.target.value)} rows={2} className={`${field} mt-1 block`} /></label>
-          <label className="block text-xs text-paper/65">Caption<textarea maxLength={500} value={caption} onChange={(e) => setCaption(e.target.value)} rows={3} className={`${field} mt-1 block`} /></label>
           <p className="text-xs text-paper/55">{TEMPLATE_LABEL[item.template] ?? item.template} · Post {item.index + 1}. Use the paid partnership label when you publish.</p>
         </fieldset>
         <footer className="shrink-0 space-y-2 border-t border-white/[0.07] p-3 sm:p-4">

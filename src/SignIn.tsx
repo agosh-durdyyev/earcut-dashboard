@@ -58,12 +58,12 @@ export default function SignIn({ onUser }: { onUser: (u: User) => void }) {
 }
 
 const CAMPAIGNS = [
-  { img: "/campaigns/fizz.jpg", brand: "Fizz & Co", product: "Sparkling Lime", line: "summer tastes like this" },
-  { img: "/campaigns/nordwind.jpg", brand: "Nordwind", product: "Pulse sneakers", line: "the city at 2am" },
-  { img: "/campaigns/lumen.jpg", brand: "Lumen", product: "Shot on Lumen X", line: "front row, every night" },
-  { img: "/campaigns/velour.jpg", brand: "Velour", product: "Glow lipstick, Coral 07", line: "ten minutes to stage" },
-  { img: "/campaigns/sunline.jpg", brand: "Sunline Festival", product: "Summer 2027 pass", line: "see you in the crowd" },
-  { img: "/campaigns/ride.jpg", brand: "Ride", product: "E-scooters", line: "no last train needed" },
+  { img: "/campaigns/fizz.jpg", photo: "fizz-lime", brand: "Fizz & Co", product: "Sparkling Lime", line: "summer tastes like this" },
+  { img: "/campaigns/nordwind.jpg", photo: "nordwind-pulse", brand: "Nordwind", product: "Pulse sneakers", line: "the city at 2am" },
+  { img: "/campaigns/lumen.jpg", photo: "lumen-x", brand: "Lumen", product: "Shot on Lumen X", line: "front row, every night" },
+  { img: "/campaigns/velour.jpg", photo: "velour-coral", brand: "Velour", product: "Glow lipstick, Coral 07", line: "ten minutes to stage" },
+  { img: "/campaigns/sunline.jpg", photo: "sunline-pass", brand: "Sunline Festival", product: "Summer 2027 pass", line: "see you in the crowd" },
+  { img: "/campaigns/ride.jpg", photo: "ride-scooter", brand: "Ride", product: "E-scooters", line: "no last train needed" },
 ];
 
 function CampaignColumn({ items, dir }: { items: (typeof CAMPAIGNS)[number][]; dir: "up" | "down" }) {
@@ -74,13 +74,15 @@ function CampaignColumn({ items, dir }: { items: (typeof CAMPAIGNS)[number][]; d
           <figure key={i} className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-[#000] ring-1 ring-white/10">
             <img src={c.img} alt={`AI-generated example: a fictional artist with ${c.brand} ${c.product}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/70" />
-            <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5 text-[10px] font-semibold text-[#fff]">
-              <span className="rounded-full bg-[#36271f]/85 px-1.5 py-px text-[9px] font-medium leading-4 text-[#f4dfc8]">AI-generated</span>
-              <span className="rounded-md bg-black/55 px-2 py-1">Paid partnership</span>
+            <div className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-1.5 text-[10px] leading-none">
+              <span className="inline-flex h-6 items-center rounded-full bg-[#36271f]/85 px-2.5 font-medium text-[#f4dfc8]">AI-generated</span>
+              <span className="inline-flex h-6 items-center rounded-full bg-black/55 px-2.5 font-semibold text-[#fff]">Paid partnership</span>
             </div>
             <p className="absolute inset-x-4 top-[38%] text-center text-xl font-extrabold leading-tight text-[#fff] drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">{c.line}</p>
-            <figcaption className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-[#fff] px-3 py-2 text-[#000]">
-              <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-wider text-black/50">{c.brand}</span><span className="block truncate text-sm font-bold">{c.product}</span></span>
+            {/* The product being promoted: its photo and name, small, over the bottom of the video. */}
+            <figcaption className="absolute bottom-3 left-3 right-3 flex items-center gap-2.5 text-[#fff]">
+              <img src={`/campaigns/products/${c.photo}.jpg`} alt="" loading="lazy" className="size-10 shrink-0 rounded-lg object-cover ring-1 ring-white/25" />
+              <span className="min-w-0 leading-tight drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]"><span className="block text-[9px] font-semibold uppercase tracking-wider text-[#fff]/70">{c.brand}</span><span className="block truncate text-[13px] font-bold">{c.product}</span></span>
             </figcaption>
           </figure>
         ))}

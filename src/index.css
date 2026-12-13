@@ -3,31 +3,64 @@
 /* `light:` styles apply in the light theme (html[data-theme="light"]). */
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
+/* Studio surfaces, foreground and interactive accents. */
+:root {
+  color-scheme: dark;
+  --iris: #b9a6ff;
+  --sky: #91ceff;
+  --peach: #ffb79b;
+  --mint: #75dfbe;
+  --honey: #f6cd88;
+  --surface: #21232e;
+  --line: rgb(221 226 255 / 10%);
+  --muted: #abb0c4;
+  --control-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 2px 5px rgb(0 0 0 / 10%);
+}
 @theme {
-  --color-ink: #222222;
-  --color-panel: #2a2a2a;
-  --color-paper: #DBDAD7;
-  --color-leaf: #74A54D;
-  /* Selected state (active nav item, current step, pressed toggle): a solid light pill on dark. */
-  --color-sel: #DBDAD7;
-  --color-on-sel: #222222;
+  --color-ink: #101118;
+  --color-panel: #181a23;
+  --color-paper: #f3f3fc;
+  --color-leaf: var(--iris);
+  --color-sel: #373050;
+  --color-on-sel: #e0d7ff;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-
-body { @apply bg-ink text-paper antialiased; }
-
-/* Light theme: same tokens, inverted. White overlays (bg-white/5 etc.) become dark overlays. */
 html[data-theme="light"] {
-  --color-ink: #efeee9;
-  --color-panel: #ffffff;
-  --color-paper: #1e1f1c;
-  --color-leaf: #5b8a3a;
-  --color-white: #000000;
-  /* On light, a solid dark pill is too heavy: a soft grey fill with full-strength text instead. */
-  --color-sel: rgb(30 31 28 / 0.09);
-  --color-on-sel: #1e1f1c;
   color-scheme: light;
+  --color-ink: #f3f4f9;
+  --color-panel: #fff;
+  --color-paper: #1b1c2e;
+  --color-white: #000;
+  --color-sel: #ede9ff;
+  --color-on-sel: #5337ac;
+  --iris: #6040bc;
+  --sky: #155e9f;
+  --peach: #a34420;
+  --mint: #096950;
+  --honey: #8d570f;
+  --surface: #fff;
+  --line: rgb(36 37 73 / 12%);
+  --muted: #60657b;
+  --control-shadow: 0 1px 3px rgb(35 31 72 / 7%);
 }
+body { @apply bg-ink text-paper antialiased; }
+@layer base {
+  button:enabled, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--iris); outline-offset: 2px; }
+  input, textarea, select { accent-color: var(--iris); }
+  h1,h2,h3 { letter-spacing: -.025em; }
+}
+.studio-select { background: var(--surface); border-color: var(--line); box-shadow: var(--control-shadow); }
+.studio-primary { box-shadow: var(--control-shadow); }
+.market-badge {
+  --badge: var(--muted);
+  color:var(--badge);
+  background:color-mix(in srgb,var(--badge) 12%,transparent);
+  letter-spacing:.045em;
+  line-height:1.8;
+}
+.market-badge[data-market="EN"] { --badge:var(--sky); }
+.market-badge[data-market="RO"] { --badge:var(--peach); }
 
 /* Sign-in showcase: columns drift slowly, content duplicated so the loop is seamless */
 @keyframes drift-up { from { transform: translateY(0) } to { transform: translateY(-50%) } }
@@ -36,3 +69,64 @@ html[data-theme="light"] {
 .drift-down { animation: drift-down 70s linear infinite; }
 .fade-y { mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
 @media (prefers-reduced-motion: reduce) { .drift-up, .drift-down { animation: none } }
+
+/* Calendar rows adapt to the space remaining beside the editor. */
+.day-block { container-type:inline-size; min-width:0; }
+.post-list,.post-grid .post-row {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:16px;
+  box-shadow:var(--control-shadow);
+  overflow:hidden;
+}
+.post-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.post-row {
+  display:grid;
+  grid-template-columns:1fr auto;
+  grid-template-areas:"time status" "copy copy";
+  align-items:center;
+  gap:10px;
+  padding:16px;
+  width:100%;
+  min-width:0;
+  font-size:15px;
+  line-height:1.42;
+  text-align:left;
+}
+.post-list .post-row+.post-row { border-top:1px solid var(--line); }
+.post-row:hover,.post-row[aria-pressed=true] { background:color-mix(in srgb,var(--iris) 10%,var(--surface)); }
+.post-row:focus-visible,.post-row[aria-pressed=true] { outline:2px solid var(--iris); outline-offset:-2px; }
+.post-copy { grid-area:copy; min-width:0; overflow-wrap:anywhere; }
+.post-meta,.post-time,.post-state { display:flex; align-items:center; gap:7px; }
+.post-time { grid-area:time; font-weight:550; font-size:14px; font-variant-numeric:tabular-nums; }
+.post-time svg,.post-chevron,.post-meta { color:var(--muted); }
+.post-meta { margin-top:6px; font-size:12px; }
+.post-state {
+  grid-area:status;
+  justify-self:end;
+  --status:var(--honey);
+  background:color-mix(in srgb,var(--status) 10%,transparent);
+  color:var(--status);
+  border-radius:20px;
+  font-size:12px;
+  font-weight:550;
+  padding:4px 10px;
+  text-transform:capitalize;
+}
+.post-state::before { content:""; width:6px; height:6px; border-radius:100%; background:currentColor; }
+.post-state[data-status="approved"] { --status:var(--iris); }
+.post-state[data-status="scheduled"] { --status:var(--sky); }
+.post-state[data-status="posted"] { --status:var(--mint); }
+.post-chevron { display:none; grid-area:arrow; }
+@container (min-width: 520px) {
+  .post-list .post-row {
+    grid-template-columns:78px minmax(0,1fr) auto 16px;
+    grid-template-areas:"time copy status arrow";
+    gap:16px;
+    padding:17px 20px;
+  }
+  .post-list .post-chevron { display:block; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .post-row { transition:background-color .16s ease-out; }
+}

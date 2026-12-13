@@ -57,6 +57,58 @@ function Header({ steps, step, onClose, edit }: { steps: string[]; step: number;
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) =>
   <label className="block"><span className="mb-1.5 block text-xs font-medium text-paper/50">{label}</span>{children}</label>;
 
+function MemberSplit({ members, music, total, update, replace }: {
+  members: Member[];
+  music: boolean;
+  total: number;
+  update(index: number, patch: Partial<Member>): void;
+  replace(members: Member[]): void;
+}) {
+  const remaining = Number((100 - total).toFixed(8));
+  const removable = members.length > 2;
+  const entry = "min-h-11 w-full min-w-0 rounded-md px-2 placeholder:text-paper/55 focus-visible:outline-2 focus-visible:outline-leaf";
+  return (
+    <fieldset className="min-w-0 pb-3">
+      <legend className="sr-only">Members and fee split</legend>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Fee split</h3>
+        <button type="button" onClick={() => replace(members)} className="min-h-11 text-sm font-medium text-leaf hover:underline">Split evenly</button>
+      </div>
+      <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-ink">
+        {members.map((m, i) => (
+          <div key={i} className="flex items-center gap-1 px-2 py-1 sm:gap-3 sm:p-3">
+            <div className="grid min-w-0 flex-1 sm:grid-cols-2 sm:gap-2">
+              <input value={m.name} maxLength={80} onChange={(e) => update(i, { name: e.target.value })} placeholder={i === 0 ? "Your name" : "Member name"} aria-label={`Member ${i + 1} name`} className={`${entry} font-medium`} />
+              <input value={m.role} maxLength={60} onChange={(e) => update(i, { role: e.target.value })} placeholder={music ? "Role, e.g. guitar" : "Role, e.g. editor"} aria-label={`Member ${i + 1} role`} className={`${entry} border-t border-white/5 text-paper/75 sm:border-0 sm:text-sm`} />
+            </div>
+            <label className="flex min-h-11 w-20 shrink-0 items-center rounded-xl border border-white/10 bg-panel px-2 focus-within:ring-2 focus-within:ring-leaf">
+              <input type="number" min={0} max={100} step="any" inputMode="decimal" aria-label={`Member ${i + 1} share in percent`}
+                value={m.share} onFocus={(e) => e.target.select()} onChange={(e) => update(i, { share: Number(e.target.value) })}
+                className="min-h-10 w-full min-w-0 appearance-none text-right font-semibold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+              <span className="ml-1 text-xs text-paper/60">%</span>
+            </label>
+            {removable && <button type="button" onClick={() => replace(members.filter((_, j) => j !== i))} aria-label={`Remove member ${i + 1}`}
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-paper/60 hover:bg-white/5 hover:text-paper"><Trash2 size={16} /></button>}
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+        {members.map((m, i) => (
+          <span key={i} style={{ width: `${Math.max(0, m.share)}%` }}
+            className={`shrink-0 border-panel motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${i && m.share > 0 ? "border-l-2" : ""} ${remaining < 0 ? "bg-amber-400" : "bg-leaf even:opacity-70"}`} />
+        ))}
+      </div>
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <button type="button" onClick={() => replace([...members, { name: "", role: "", share: 0 }])} disabled={members.length >= 12}
+          className="inline-flex min-h-11 items-center gap-1 text-sm hover:underline disabled:opacity-40"><Plus size={16} /> Add member</button>
+        <span role="status" className={`flex items-center gap-1 text-right text-xs font-medium tabular-nums ${remaining ? "text-amber-300 light:text-amber-800" : "text-paper/80"}`}>
+          {remaining === 0 ? <><Check size={15} className="text-leaf" /> 100% assigned</> : remaining > 0 ? `${remaining}% left` : `${-remaining}% over`}
+        </span>
+      </div>
+    </fieldset>
+  );
+}
+
 function ArtistFlow({ initial, edit, onClose }: { initial: ArtistProfile; edit: boolean; onClose(): void }) {
   const { songs, refresh, setSongId } = useStudio();
   const navigate = useNavigate();
@@ -77,13 +129,13 @@ function ArtistFlow({ initial, edit, onClose }: { initial: ArtistProfile; edit: 
 
   const setMember = (i: number, patch: Partial<Member>) => set({ members: p.members.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const resplit = (members: Member[]) => { const s = evenShares(members.length || 1); return members.map((m, i) => ({ ...m, share: s[i] })); };
-  const total = p.members.reduce((s, m) => s + (Number(m.share) || 0), 0);
+  const total = Number(p.members.reduce((sum, m) => sum + m.share, 0).toFixed(8));
 
   async function saveDetails(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     if (group && p.members.some((m) => !m.name.trim())) return setError("Give every member a name, or remove the empty row.");
-    if (group && Math.round(total) !== 100) return setError(`Shares add up to ${total}%. Make them 100%.`);
+    if (group && total !== 100) return setError(`Shares add up to ${total}%. Make them 100%.`);
     if (group && !p.authorized) return setError("Confirm you can accept deals for the group.");
     setSaving(true);
     try {
@@ -143,42 +195,23 @@ function ArtistFlow({ initial, edit, onClose }: { initial: ArtistProfile; edit: 
       {step === 1 && (
         <form onSubmit={saveDetails} className="space-y-5">
           <div><h2 className="text-2xl font-bold">{group ? (music ? "Your band" : "Your group") : "Your artist profile"}</h2>
-            <p className="mt-1 text-sm text-paper/60">{group ? "Brands sign one deal with the whole group. Add who's in it and how the fee is shared." : "This name appears on your applications, deals and invoices."}</p></div>
+            <p className="mt-1 text-sm text-paper/60">{group ? "One deal covers everyone. Set each member’s share of the fee." : "This name appears on your applications, deals and invoices."}</p></div>
           <Field label={group ? (music ? "Band name" : "Group name") : "Artist name"}>
             <input value={p.name} onChange={(e) => set({ name: e.target.value })} autoFocus required maxLength={120} placeholder={group ? "e.g. The Paper Lanterns" : "e.g. Mara Vey"} className={FIELD} />
           </Field>
 
           {group && (
             <div className="space-y-2">
-              <div className="flex items-end justify-between gap-2">
-                <p className="text-sm font-semibold">Members and fee split</p>
-                <button type="button" onClick={() => set({ members: resplit(p.members) })} className="text-xs text-leaf hover:underline">Split evenly</button>
-              </div>
-              {p.members.map((m, i) => (
-                <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1.3fr_1fr_88px_auto]">
-                  <input value={m.name} onChange={(e) => setMember(i, { name: e.target.value })} placeholder={i === 0 ? "Your name" : "Member name"} aria-label={`Member ${i + 1} name`} className={`${SMALL} col-span-1`} />
-                  <input value={m.role} onChange={(e) => setMember(i, { role: e.target.value })} placeholder={music ? "Vocals, guitar…" : "Director, editor…"} aria-label={`Member ${i + 1} role`} className={`${SMALL} order-3 col-span-2 sm:order-none sm:col-span-1`} />
-                  <label className="relative order-4 sm:order-none"><span className="sr-only">Member {i + 1} share</span>
-                    <input value={m.share} onChange={(e) => setMember(i, { share: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} inputMode="decimal" className={`${SMALL} pr-7 text-right`} />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-paper/45">%</span></label>
-                  <button type="button" onClick={() => set({ members: resplit(p.members.filter((_, j) => j !== i)) })} disabled={p.members.length <= 2} aria-label={`Remove member ${i + 1}`}
-                    className="grid size-10 place-items-center rounded-lg text-paper/50 hover:bg-white/[0.06] hover:text-paper disabled:opacity-30"><Trash2 size={16} /></button>
-                </div>
-              ))}
-              <div className="flex items-center justify-between">
-                <button type="button" onClick={() => set({ members: resplit([...p.members, { name: "", role: "", share: 0 }]) })} disabled={p.members.length >= 12}
-                  className="inline-flex items-center gap-1.5 text-sm text-paper/70 hover:text-paper disabled:opacity-40"><Plus size={15} /> Add member</button>
-                <span className={`text-xs ${Math.round(total) === 100 ? "text-paper/50" : "text-amber-400"}`}>Total {total}%</span>
-              </div>
+              <MemberSplit members={p.members} music={music} total={total} update={setMember} replace={(members) => set({ members: resplit(members) })} />
               <Field label="Brand payments go to">
                 <select value={p.payee} onChange={(e) => set({ payee: e.target.value })} className={SMALL}>
-                  <option value="">{p.name.trim() ? `${p.name.trim()} (band account or company)` : "The band's account or company"}</option>
+                  <option value="">{p.name.trim() ? `${p.name.trim()} (group account or company)` : "Group account or company"}</option>
                   {p.members.filter((m) => m.name.trim()).map((m) => <option key={m.name} value={m.name.trim()}>{m.name.trim()}</option>)}
                 </select>
               </Field>
-              <p className="text-xs text-paper/50">Brands pay one account. That person or company then pays each member their share. The split is shown on your invoices as a record; Earcut doesn't move the money.</p>
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={p.authorized} onChange={(e) => set({ authorized: e.target.checked })} className="mt-1 size-4 accent-[#74A54D]" />
-                <span>The other members agreed that I can accept brand deals for the group.</span></label>
+              <p className="text-xs leading-relaxed text-paper/70">The recipient pays each member. Earcut shows the split on invoices and doesn’t transfer funds.</p>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={p.authorized} onChange={(e) => set({ authorized: e.target.checked })} className="mt-1 size-4 shrink-0 accent-leaf" />
+                <span>The other members agreed I can accept deals for the group.</span></label>
             </div>
           )}
 
@@ -197,17 +230,18 @@ function ArtistFlow({ initial, edit, onClose }: { initial: ArtistProfile; edit: 
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <div className="flex items-center justify-between gap-3">
             <button type="button" onClick={() => setStep(0)} className="text-sm text-paper/55 hover:text-paper">Back</button>
-            <Button type="submit" disabled={saving} className="min-h-11 px-6">{saving ? <Spinner /> : edit ? "Save profile" : music ? "Add a released song" : "Finish"}</Button>
+            <Button type="submit" disabled={saving} className="min-h-11 px-6">{saving ? <Spinner /> : edit ? "Save profile" : music ? "Find music" : "Finish"}</Button>
           </div>
         </form>
       )}
 
       {step === 2 && music && (
         <div className="space-y-4">
-          <div><h2 className="text-2xl font-bold">Add a released song</h2>
-            <p className="mt-1 text-sm text-paper/60">Upload the file, or paste a YouTube or SoundCloud link. Use a track {group ? "the band has" : "you have"} permission to pair with a brand's product.</p></div>
+          <div><h2 className="text-2xl font-bold">Find your music</h2>
+            <p className="mt-1 text-sm text-paper/60">Search for your releases now. You can add a file later if you want to edit a track you control.</p></div>
           {reading && <p className="text-xs text-paper/50">{reading === "reading" ? "Reading your website…" : reading === "done" ? "Website read and saved to your brand kit." : "We couldn't read the website."}</p>}
-          <div className="-mx-4 sm:-mx-8"><UploadForm bare onDone={async (id) => { await refresh(); setSongId(id); onClose(); navigate("/deals"); }} /></div>
+          <Button onClick={() => {onClose(); navigate("/catalogue")}}>Explore music</Button>
+          <details><summary>Optional upload or link</summary><div className="-mx-4 sm:-mx-8"><UploadForm bare onDone={async (id) => { await refresh(); setSongId(id); onClose(); navigate("/deals"); }} /></div></details>
         </div>
       )}
 
