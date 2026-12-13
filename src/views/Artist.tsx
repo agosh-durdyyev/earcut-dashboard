@@ -35,11 +35,11 @@ export default function ArtistView() {
 
       <section aria-labelledby="photos">
         <h3 id="photos" className="mb-3 text-sm font-semibold text-paper/70">Photos</h3>
-        <div className="columns-2 gap-4 sm:columns-3">
+        <div className="grid max-w-5xl grid-cols-3 gap-3 lg:grid-cols-5">
           {ARTIST.photos.map((p) => (
-            <figure key={p.src} className="mb-4 break-inside-avoid overflow-hidden rounded-2xl bg-ink ring-1 ring-white/[0.06]">
-              <img src={p.src} alt={p.alt} className="h-auto w-full" loading="lazy" />
-              <figcaption className="px-3 py-2 text-xs text-paper/45">{p.credit}</figcaption>
+            <figure key={p.src} className="overflow-hidden rounded-xl bg-ink ring-1 ring-white/[0.06]">
+              <img src={p.src} alt={p.alt} className="aspect-[4/5] w-full object-cover" loading="lazy" />
+              <figcaption className="truncate px-2 py-1.5 text-[10px] text-paper/45" title={p.credit}>{p.credit}</figcaption>
             </figure>
           ))}
         </div>
