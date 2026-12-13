@@ -6,4 +6,6 @@ export const DEMO_ADS: Record<string, DemoAdInfo> = {
     title: "Sparkling Lime, 330 ml can", blurb: 'A 15 s vertical ad on the hook of "Versus" by The Motans: realistic shots with a fictional lead, the product, cut on the beat.' },
   "4d8b67aa-871a-428b-96a5-ae3f5cdcc231": { src: "/demo/ride-escooters.mp4", product: "https://api.earcut.com/media/deal/5b4f92f8-310b-45ff-908f-4d5fd86f20d9.jpg", brand: "Ride",
     title: "Ride e-scooters, first ride free", blurb: 'A 15 s vertical ad on the hook of "Versus" by The Motans: home after the gig through the city at night, helmet on, code SONG on screen.' },
+  "7ab13f0e-1dc5-47bb-8c6a-e34fc4163197": { src: "/demo/nordwind-pulse.mp4", product: "https://api.earcut.com/media/deal/6afba8fd-d5e2-476e-9041-dafb64589d6f.jpg", brand: "Nordwind",
+    title: "Pulse running sneakers", blurb: 'A 15 s vertical ad on the hook of "Versus" by The Motans: sneakers moving through the city at night, code NIGHT15.' },
 };
