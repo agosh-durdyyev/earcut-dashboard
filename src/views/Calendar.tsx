@@ -52,6 +52,7 @@ function CampaignCalendar({ planId }: { planId: string }) {
   const [attempt, setAttempt] = useState(0);
   const [files, setFiles] = useState<Record<string, Video>>({});
   const [copied, setCopied] = useState("");
+  const [brands, setBrands] = useState<Record<string, string>>({});
   const trigger = useRef<HTMLElement | null>(null);
   const mutating = useRef(false);
 
@@ -60,6 +61,9 @@ function CampaignCalendar({ planId }: { planId: string }) {
     api<{ videos: Video[] }>(`/videos?planId=${planId}`).then(({ videos }) => {
       if (mounted) setFiles(Object.fromEntries(videos.map((v) => [itemKey(v), v])));
     }).catch(() => {});
+    api<{ offers: { planId: string | null; acceptedByMe: boolean; deal: { brand: string } }[] }>("/offers").then(({ offers }) => {
+      if (mounted) setBrands(Object.fromEntries(offers.filter((o) => o.planId && o.acceptedByMe).map((o) => [o.planId!, o.deal.brand])));
+    }).catch(() => {});
     return () => { mounted = false; };
   }, [planId]);
 
@@ -67,10 +71,14 @@ function CampaignCalendar({ planId }: { planId: string }) {
     let mounted = true;
     (async () => {
       let loaded = await api<Plan>(`/plan/${planId}`);
-      // The deal sets the campaign: if no dates were chosen yet, start today and run two weeks.
+      // The deal sets the campaign: if no dates were chosen yet, run from today to the brand's due date
+      // (two weeks when the offer has no usable due date).
       if (!loaded.campaign && loaded.offerAccepted) {
         const today = isoDay(new Date());
-        loaded = await api<Plan>(`/plan/${planId}`, { method: "PATCH", body: JSON.stringify({ campaign: { start: today, end: addDays(today, 13) } }) });
+        const { offers } = await api<{ offers: { planId: string | null; acceptedByMe: boolean; details?: { deadline?: string } }[] }>("/offers").catch(() => ({ offers: [] }));
+        const due = offers.find((o) => o.planId === planId && o.acceptedByMe)?.details?.deadline?.slice(0, 10);
+        const end = due && /^\d{4}-\d{2}-\d{2}$/.test(due) && due >= today ? due : addDays(today, 13);
+        loaded = await api<Plan>(`/plan/${planId}`, { method: "PATCH", body: JSON.stringify({ campaign: { start: today, end } }) });
       }
       if (!mounted) return;
       setPlan(loaded);
@@ -139,7 +147,7 @@ function CampaignCalendar({ planId }: { planId: string }) {
               </p>
             </div>
             {plans.filter((p) => p.offerAccepted).length > 1 && <Select label="Campaign" value={planId} onChange={(id) => !mutating.current && setPlanId(id)} className="w-full sm:w-64">
-              {plans.filter((p) => p.offerAccepted).map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
+              {plans.filter((p) => p.offerAccepted).map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {brands[p.planId] ?? p.markets.join(", ")}</option>)}
             </Select>}
           </div>
           {editingDates && <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); if (await save(`/plan/${planId}`, { campaign: { start, end } })) setEditingDates(false); }}>
@@ -195,7 +203,7 @@ function CampaignCalendar({ planId }: { planId: string }) {
                       <div className="flex items-center gap-1">
                         {(() => { const f = files[itemKey(item)]; return f?.downloadUrl && !f.stale
                           ? <a href={f.downloadUrl} className="flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-paper/80 hover:bg-white/[0.06] hover:text-paper" title="Download MP4"><Download size={14} /> MP4</a>
-                          : <button type="button" onClick={() => navigate("/videos")} className="min-h-8 rounded-full px-2.5 text-xs text-paper/55 hover:bg-white/[0.06] hover:text-paper" title="Render this video in Campaign videos">Render</button>; })()}
+                          : <button type="button" onClick={() => { setPlanId(planId); navigate("/videos"); }} className="min-h-8 rounded-full px-2.5 text-xs text-paper/55 hover:bg-white/[0.06] hover:text-paper" title="Render this video in Campaign videos">Render</button>; })()}
                         <button type="button" aria-label="Copy caption" title="Copy caption" className="grid size-8 place-items-center rounded-full text-paper/55 hover:bg-white/[0.06] hover:text-paper"
                           onClick={() => { void navigator.clipboard?.writeText(item.caption).then(() => { setCopied(itemKey(item)); setTimeout(() => setCopied(""), 1500); }); }}>
                           {copied === itemKey(item) ? <Check size={14} /> : <Copy size={14} />}
