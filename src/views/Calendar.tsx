@@ -287,7 +287,7 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
             </label>
           </div>
           <p className="text-xs text-paper/55">{markets[item.market]?.tz?.replaceAll("_", " ")}{promotion === "boost" ? " · Boost the published post on the selected platform." : ""}</p>
-          {video ? <div className="mx-auto w-48 max-w-full space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
+          {video ? <div className="mx-auto w-full max-w-[17rem] space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
             : <Button type="button" variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
           {videoError && <p role="alert" className="text-sm text-[#f0a3ad]">{videoError}</p>}
           <label className="block text-xs text-paper/65">Opening line<textarea required maxLength={200} value={hook} onChange={(e) => setHook(e.target.value)} rows={2} className={`${field} mt-1 block`} /></label>
