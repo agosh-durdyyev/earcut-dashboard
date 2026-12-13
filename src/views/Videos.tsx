@@ -162,7 +162,7 @@ export default function VideosView() {
           : (
             <>
             {!unlocked && <div className="mb-4 flex flex-wrap items-center gap-3"><p className="text-sm text-paper/60">An accepted brand offer unlocks new videos and renders for this plan.</p>{browseOffers}</div>}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-5">
               {videos.map((v) => {
                 const post = plan?.markets.find((m) => m.market === v.market)?.posts[v.index];
                 return (
