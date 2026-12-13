@@ -11,7 +11,7 @@ import { EditSequence } from "../video/SequenceEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
-type Progress = { state: "running" | "done" | "failed"; done: number; total: number };
+type Progress = { state: "running" | "done" | "failed"; done: number; total: number; error?: string };
 type ProductShots = { state: "running" | "done" | "failed"; done: number; total: number; ready: number };
 
 export default function VideosView() {
@@ -156,6 +156,7 @@ export default function VideosView() {
         </div>
       </div>
       {plan?.offerAccepted && <LookPanel key={plan.planId} plan={plan} footage={footage} onRestyled={(p) => { setPlan(p); if (videos?.length) void makeAll(p); }} />}
+      {generating?.state === "failed" && <p role="alert" className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">Some shots couldn't be generated{generating.error ? `: ${generating.error}` : ""}. Use Rebuild all videos to try again.</p>}
       {error && <p className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {(!videos || !plan) && !error ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
