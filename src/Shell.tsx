@@ -13,6 +13,7 @@ import VideosView from "./views/Videos";
 import ClipsView from "./views/Clips";
 import DealsView from "./views/Deals";
 import MessagesView from "./views/Messages";
+import ArtistView from "./views/Artist";
 import { api } from "./api";
 import { threadsForRole } from "./messaging";
 import type { Role } from "./auth";
@@ -20,12 +21,13 @@ import type { Role } from "./auth";
 const NAV = [
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
   { to: "/messages", label: "Messages", icon: MessageCircle },
+  { to: "/artist", label: "Artist", icon: UserRound },
   { to: "/songs", label: "Songs", icon: Music2 },
   { to: "/clips", label: "Clips", icon: Film },
   { to: "/videos", label: "Videos", icon: Clapperboard },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
-const TITLES: Record<string, string> = { "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers", "/messages": "Messages" };
+const TITLES: Record<string, string> = { "/artist": "Artist", "/calendar": "Calendar", "/agent": "Agent", "/songs": "Songs", "/videos": "Videos", "/brand": "Brand kit", "/clips": "Clips", "/deals": "Offers", "/messages": "Messages" };
 
 const BRAND_NAV = [
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
@@ -103,6 +105,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
               <Route path="/" element={<Navigate to="/deals" replace />} />
               <Route path="/calendar" element={<CalendarView />} />
               <Route path="/agent" element={<AgentView />} />
+              <Route path="/artist" element={<ArtistView />} />
               <Route path="/songs" element={<SongsView />} />
               <Route path="/videos" element={<VideosView />} />
               <Route path="/clips" element={<ClipsView />} />
