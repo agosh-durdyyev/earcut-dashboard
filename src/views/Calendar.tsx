@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowRight, CalendarCheck, CalendarDays, Check, Clapperboard, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarDays, Check, Clapperboard, Copy, Download, X } from "lucide-react";
 import { api, MARKET_COLOR, TEMPLATE_LABEL, type CampaignWindow, type Channel, type Plan, type Post, type PostStatus, type Promotion, type Video } from "../api";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
@@ -50,8 +50,18 @@ function CampaignCalendar({ planId }: { planId: string }) {
   const [bulk, setBulk] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [files, setFiles] = useState<Record<string, Video>>({});
+  const [copied, setCopied] = useState("");
   const trigger = useRef<HTMLElement | null>(null);
   const mutating = useRef(false);
+
+  useEffect(() => {
+    let mounted = true;
+    api<{ videos: Video[] }>(`/videos?planId=${planId}`).then(({ videos }) => {
+      if (mounted) setFiles(Object.fromEntries(videos.map((v) => [itemKey(v), v])));
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, [planId]);
 
   useEffect(() => {
     let mounted = true;
@@ -149,6 +159,7 @@ function CampaignCalendar({ planId }: { planId: string }) {
                 <span className="bg-[#5B9BD5]" style={{ width: `${(scheduled / all.length) * 100}%` }} />
               </div>
               <p className="mt-1.5 text-xs tabular-nums text-paper/65">{all.length} videos · {scheduled} scheduled · {posted} posted</p>
+              <p className="mt-0.5 text-xs text-paper/50">This is your posting plan. Earcut never posts for you: download each video and post it from your own account on its day.</p>
             </div>
             {allPosted ? <Button onClick={() => navigate("/deals?view=campaigns")}>Go to invoice <ArrowRight size={16} /></Button>
               : drafts.length > 0 ? <Button onClick={() => void scheduleAll(drafts)} disabled={saving || !campaign}>{bulk ? <Spinner /> : <CalendarCheck size={16} />} Schedule {drafts.length === all.length ? `all ${all.length}` : `${drafts.length} more`}</Button>
@@ -180,6 +191,15 @@ function CampaignCalendar({ planId }: { planId: string }) {
                             onClick={() => (item.platform ?? "tiktok") !== ch && void patchPost(item, { platform: ch })}
                             className="rounded-full px-2.5 py-1 text-xs text-paper/55 hover:text-paper aria-pressed:bg-white/10 aria-pressed:text-paper disabled:opacity-60">{PLATFORM_SHORT[ch]}</button>
                         ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {(() => { const f = files[itemKey(item)]; return f?.downloadUrl && !f.stale
+                          ? <a href={f.downloadUrl} className="flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-paper/80 hover:bg-white/[0.06] hover:text-paper" title="Download MP4"><Download size={14} /> MP4</a>
+                          : <button type="button" onClick={() => navigate("/videos")} className="min-h-8 rounded-full px-2.5 text-xs text-paper/55 hover:bg-white/[0.06] hover:text-paper" title="Render this video in Campaign videos">Render</button>; })()}
+                        <button type="button" aria-label="Copy caption" title="Copy caption" className="grid size-8 place-items-center rounded-full text-paper/55 hover:bg-white/[0.06] hover:text-paper"
+                          onClick={() => { void navigator.clipboard?.writeText(item.caption).then(() => { setCopied(itemKey(item)); setTimeout(() => setCopied(""), 1500); }); }}>
+                          {copied === itemKey(item) ? <Check size={14} /> : <Copy size={14} />}
+                        </button>
                       </div>
                       {item.status === "posted" ? <span className="flex items-center gap-1 text-xs font-medium text-paper/80"><Check size={14} /> Posted</span>
                         : item.status === "scheduled" ? <Button variant="soft" className="!min-h-8 !px-3 !py-1 text-xs" disabled={saving} onClick={() => void patchPost(item, { status: "posted" })}>Mark posted</Button>
