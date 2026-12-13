@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { AlertTriangle, Clapperboard, Download, Film, Mic, MoreHorizontal, Package, Sparkles, Trash2 } from "lucide-react";
 import { api, TEMPLATE_LABEL, type Plan, type Video } from "../api";
 import { useStudio } from "../store";
@@ -17,7 +17,9 @@ const DEMO_AD = { planId: "828bab50-0fa9-4ef6-8756-12eb819b4092", src: "/demo/fi
 const DEMO_STEPS = ["Reading the brief and the song's hook…", "Writing the shot list from the lyrics…", "Generating shots with Higgsfield (Seedance 2.5)…", "Animating the product shot…", "Cutting every shot on the beat…", "Rendering the MP4…"];
 
 function DemoAd() {
-  const [step, setStep] = useState(-1);
+  // Opened from "Start generating with AI" on the deal: the generation starts right away.
+  const [params] = useSearchParams();
+  const [step, setStep] = useState(() => (params.get("start") ? 0 : -1));
   const done = step >= DEMO_STEPS.length;
   useEffect(() => {
     if (step < 0 || done) return;

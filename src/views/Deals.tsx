@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpDown, BadgeDollarSign, CalendarClock, Check, ChevronDown, Clapperboard, Crown, FileText, Megaphone, MessageCircle, Trash2, X } from "lucide-react";
+import { ArrowUpDown, BadgeDollarSign, CalendarClock, Check, ChevronDown, Clapperboard, Crown, FileText, Megaphone, MessageCircle, Sparkles, Trash2, X } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, API, type CampaignWindow, type Deal } from "../api";
 import { budgetError, deadlineError, today, filterBrandOffers } from "../offerTools";
@@ -249,7 +249,7 @@ function ArtistOffer({ offer: o, onChange, group }: { offer: Offer; onChange(): 
             <CampaignStatus o={o} group={group} />
             <div className="grid grid-cols-2 gap-2">
               {o.planId && <>
-                <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/videos"); }}>Campaign videos</Button>
+                <Button className="col-span-2" onClick={() => { setPlanId(o.planId ?? undefined); go("/videos?start=1"); }}><Sparkles size={16} /> Start generating with AI</Button>
                 <Button variant="soft" onClick={() => { setPlanId(o.planId ?? undefined); go("/calendar"); }}>Schedule posts</Button>
               </>}
               {o.invoice && <Button variant="soft" onClick={() => downloadInvoice(o.offerId)}><FileText size={15} /> Invoice</Button>}
