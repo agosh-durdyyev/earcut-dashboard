@@ -26,8 +26,8 @@ function DemoAd() {
   }, [step, done]);
   const pct = Math.round((Math.max(0, step) / DEMO_STEPS.length) * 100);
   return (
-    <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 py-6 sm:flex-row sm:items-start">
-      <div className="aspect-[9/16] w-64 shrink-0 overflow-hidden rounded-2xl bg-ink ring-1 ring-white/[0.08]">
+    <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 py-4 sm:flex-row sm:items-center">
+      <div className="aspect-[9/16] w-full max-w-[420px] shrink-0 overflow-hidden rounded-2xl sm:h-[min(78vh,760px)] sm:w-auto sm:max-w-none bg-ink ring-1 ring-white/[0.08]">
         {done ? <video src={DEMO_AD.src} controls autoPlay playsInline className="h-full w-full object-cover" />
           : <div className="grid h-full place-items-center p-6 text-center text-sm text-paper/50">{step < 0 ? <Clapperboard size={28} /> : <Spinner />}</div>}
       </div>
