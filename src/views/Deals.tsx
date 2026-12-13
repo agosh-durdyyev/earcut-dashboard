@@ -147,7 +147,7 @@ function TermsDisclosure({ o }: { o: Offer }) {
   const d = o.details ?? {};
   if (!d.usage && !d.dos && !d.donts && !d.notes) return null;
   return (
-    <details className="group mt-3 text-xs">
+    <details className="group mt-3 text-xs" open={o.acceptedByMe || undefined}>
       <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold text-paper/60 hover:text-paper [&::-webkit-details-marker]:hidden">
         <ChevronDown size={14} className="transition group-open:rotate-180" aria-hidden /> Terms
       </summary>
