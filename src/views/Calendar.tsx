@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { CalendarDays, Check, Clapperboard, LayoutGrid, List, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarDays, Check, Clapperboard, X } from "lucide-react";
 import { api, MARKET_COLOR, TEMPLATE_LABEL, type CampaignWindow, type Channel, type Plan, type Post, type PostStatus, type Promotion, type Video } from "../api";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
@@ -10,7 +10,6 @@ import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 const STATUSES: PostStatus[] = ["draft", "approved", "scheduled", "posted"];
 const CHANNELS: Record<Channel, string> = { instagram: "Instagram Reels", tiktok: "TikTok", youtube: "YouTube Shorts" };
 const PROMOTIONS: Record<Promotion, string> = { organic: "Organic", boost: "Optional boost" };
-const STATUS_STYLE: Record<PostStatus, string> = { draft: "bg-white/30", approved: "bg-leaf", scheduled: "bg-[#5B9BD5]", posted: "bg-paper" };
 const field = "w-full rounded-xl border border-white/10 bg-ink px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-leaf";
 const dateField = `${field} min-h-11 [color-scheme:dark]`;
 const dateLabel = new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -35,30 +34,42 @@ export default function CalendarView() {
   return <CampaignCalendar key={selected.planId} planId={selected.planId} />;
 }
 
+const isoDay = (d: Date) => d.toLocaleDateString("en-CA");
+const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
+const PLATFORM_SHORT: Record<Channel, string> = { tiktok: "TikTok", instagram: "Reels", youtube: "Shorts" };
+
 function CampaignCalendar({ planId }: { planId: string }) {
   const { plans, setPlanId } = useStudio();
+  const navigate = useNavigate();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [view, setView] = useState<"grid" | "list">("grid");
-  const [status, setStatus] = useState<PostStatus | "all">("all");
+  const [editingDates, setEditingDates] = useState(false);
   const [open, setOpen] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [bulk, setBulk] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const trigger = useRef<HTMLElement | null>(null);
   const mutating = useRef(false);
-  const dragged = useRef<Item | null>(null);
-  const [over, setOver] = useState("");
 
   useEffect(() => {
     let mounted = true;
-    api<Plan>(`/plan/${planId}`).then((loaded) => {
+    (async () => {
+      let loaded = await api<Plan>(`/plan/${planId}`);
+      // The deal sets the campaign: if no dates were chosen yet, start today and run two weeks.
+      if (!loaded.campaign && loaded.offerAccepted) {
+        const today = isoDay(new Date());
+        loaded = await api<Plan>(`/plan/${planId}`, { method: "PATCH", body: JSON.stringify({ campaign: { start: today, end: addDays(today, 13) } }) });
+      }
       if (!mounted) return;
       setPlan(loaded);
       setStart(loaded.campaign?.start ?? "");
       setEnd(loaded.campaign?.end ?? "");
-    }).catch((e) => { if (mounted) setError(e.message); });
+      const first = loaded.markets.flatMap((m) => m.posts.flatMap((p, index) => p.removed ? [] : [{ ...p, market: m.market, index }]))
+        .sort((a, b) => (loaded.campaign ? postDate(loaded.campaign, a).localeCompare(postDate(loaded.campaign, b)) : 0) || a.time.localeCompare(b.time))[0];
+      if (first && window.matchMedia("(min-width: 1024px)").matches) setOpen((o) => o ?? itemKey(first));
+    })().catch((e) => { if (mounted) setError(e.message); });
     return () => { mounted = false; };
   }, [planId, attempt]);
 
@@ -73,6 +84,18 @@ function CampaignCalendar({ planId }: { planId: string }) {
   function patchPost(item: Item, patch: Partial<Post>) {
     return save(`/plan/${planId}/posts`, { market: item.market, index: item.index, ...patch });
   }
+  async function scheduleAll(drafts: Item[]) {
+    if (mutating.current) return;
+    mutating.current = true; setBulk(true); setSaving(true); setError("");
+    try {
+      let latest: Plan | null = null;
+      for (const item of drafts) {
+        latest = await api<Plan>(`/plan/${planId}/posts`, { method: "PATCH", body: JSON.stringify({ market: item.market, index: item.index, status: "scheduled", ...(item.platform ? {} : { platform: "tiktok" }) }) });
+      }
+      if (latest) setPlan(latest);
+    } catch (e) { setError((e as Error).message); setAttempt((n) => n + 1); }
+    finally { mutating.current = false; setBulk(false); setSaving(false); }
+  }
   function closeEditor() {
     setOpen(undefined); setError("");
     requestAnimationFrame(() => trigger.current?.focus());
@@ -81,73 +104,92 @@ function CampaignCalendar({ planId }: { planId: string }) {
   const campaign = plan?.campaign;
   const all = (plan?.markets ?? []).flatMap((market) => market.posts.flatMap((post, index) => post.removed ? [] : [{ ...post, market: market.market, index }]));
   const selected = all.find((item) => itemKey(item) === open);
-  const items = all.filter((item) => status === "all" || item.status === status).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
-  const groups = new Map<string, Item[]>();
-  if (campaign) {
-    groups.set(campaign.start, []);
-    groups.set(campaign.end, []);
-    for (const item of items) {
-      const date = postDate(campaign, item);
-      const group = groups.get(date) ?? [];
-      group.push(item);
-      groups.set(date, group);
-    }
-  } else groups.set("", items);
+  const dated = all.map((item) => ({ item, date: campaign ? postDate(campaign, item) : "" }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.item.time.localeCompare(b.item.time));
+  const days = new Map<string, Item[]>();
+  for (const { item, date } of dated) days.set(date, [...(days.get(date) ?? []), item]);
+  const drafts = all.filter((item) => item.status === "draft" || item.status === "approved");
   const scheduled = all.filter((item) => item.status === "scheduled").length;
   const posted = all.filter((item) => item.status === "posted").length;
+  const allPosted = all.length > 0 && posted === all.length;
 
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
       <section className={`min-w-0 flex-1 flex-col ${selected ? "hidden lg:flex" : "flex"}`}>
         <header className="shrink-0 space-y-4 border-b border-white/[0.07] p-4 sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold">Campaign calendar</h2>
-              {plan?.deal && <p className="mt-1 text-sm font-medium text-leaf">Paid partnership · {plan.deal.brand}</p>}
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold">Schedule and post</h2>
+              <p className="mt-1 text-sm text-paper/65">
+                {plan?.deal && <span className="font-medium text-leaf">Paid partnership · {plan.deal.brand}</span>}
+                {campaign && !editingDates && <>
+                  <span className="text-paper/30"> · </span>{dateLabel.format(new Date(campaign.start))} – {dateLabel.format(new Date(campaign.end))}
+                  <button type="button" className="ml-2 font-medium text-paper/80 underline underline-offset-2 hover:text-paper" onClick={() => setEditingDates(true)}>Change</button>
+                </>}
+              </p>
             </div>
-            <Select label="Campaign" value={planId} onChange={(id) => !mutating.current && setPlanId(id)} className="w-full sm:w-64">
+            {plans.filter((p) => p.offerAccepted).length > 1 && <Select label="Campaign" value={planId} onChange={(id) => !mutating.current && setPlanId(id)} className="w-full sm:w-64">
               {plans.filter((p) => p.offerAccepted).map((p) => <option key={p.planId} value={p.planId}>{p.song.title} · {p.markets.join(", ")}</option>)}
-            </Select>
+            </Select>}
           </div>
-          {plan && <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void save(`/plan/${planId}`, { campaign: { start, end } }); }}>
+          {editingDates && <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); if (await save(`/plan/${planId}`, { campaign: { start, end } })) setEditingDates(false); }}>
             <label className="min-w-32 flex-1 text-xs text-paper/65 sm:flex-none">Campaign start
               <input type="date" className={`${dateField} mt-1`} required value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
             <label className="min-w-32 flex-1 text-xs text-paper/65 sm:flex-none">Campaign end
               <input type="date" className={`${dateField} mt-1`} required value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
             </label>
-            <Button type="submit" disabled={saving || !start || !end || (start === campaign?.start && end === campaign.end)}>Save dates</Button>
+            <Button type="submit" disabled={saving || !start || !end}>Save</Button>
+            <Button type="button" variant="ghost" onClick={() => { setEditingDates(false); setStart(campaign?.start ?? ""); setEnd(campaign?.end ?? ""); }}>Cancel</Button>
           </form>}
+          {plan && all.length > 0 && <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-48 flex-1">
+              <div className="flex h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+                <span className="bg-paper" style={{ width: `${(posted / all.length) * 100}%` }} />
+                <span className="bg-[#5B9BD5]" style={{ width: `${(scheduled / all.length) * 100}%` }} />
+              </div>
+              <p className="mt-1.5 text-xs tabular-nums text-paper/65">{all.length} videos · {scheduled} scheduled · {posted} posted</p>
+            </div>
+            {allPosted ? <Button onClick={() => navigate("/deals?view=campaigns")}>Go to invoice <ArrowRight size={16} /></Button>
+              : drafts.length > 0 ? <Button onClick={() => void scheduleAll(drafts)} disabled={saving || !campaign}>{bulk ? <Spinner /> : <CalendarCheck size={16} />} Schedule {drafts.length === all.length ? `all ${all.length}` : `${drafts.length} more`}</Button>
+              : <p className="text-sm text-paper/70">Post each video from your account, then mark it posted.</p>}
+          </div>}
         </header>
-        {plan && <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
-          <p className="text-xs text-paper/65">{all.length} posts · {scheduled} scheduled · {posted} posted</p>
-          <div className="flex items-center gap-2">
-            <Select label="Filter by status" value={status} onChange={(value) => setStatus(value as typeof status)}><option value="all">All posts</option>{STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</Select>
-            <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-sel aria-pressed:text-on-sel"><LayoutGrid size={16} /></button>
-            <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")} className="rounded-lg p-2.5 text-paper/70 aria-pressed:bg-sel aria-pressed:text-on-sel"><List size={16} /></button>
-          </div>
-        </div>}
         {error && !selected && <div role="alert" className="mx-4 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error} {!plan && <Button variant="soft" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>Retry</Button>}</div>}
         {!plan ? !error && <div className="grid flex-1 place-items-center"><Spinner /></div> : (
-          <div className={`min-h-0 flex-1 overflow-y-auto p-4 sm:px-6 ${view === "grid" ? "grid auto-rows-min items-start gap-3 md:grid-cols-2 xl:grid-cols-3" : "space-y-3"}`}>
-            {[...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, posts]) => (
-              <section key={date} className={`space-y-2 rounded-2xl border p-3 ${over === date && date ? "border-leaf bg-leaf/10" : "border-white/10 bg-ink/40"}`}
-                onDragOver={(e) => { if (date && dragged.current && !saving) { e.preventDefault(); setOver(date); } }}
-                onDrop={(e) => { e.preventDefault(); const item = dragged.current; dragged.current = null; setOver(""); if (date && item) void patchPost(item, { scheduledDate: date }); }}>
-                <h3 className="text-sm font-semibold text-paper/85">{date ? dateLabel.format(new Date(date)) : "Posts without dates"}{date && date === campaign?.start && <small className="ml-2 text-leaf">Start</small>}{date && date === campaign?.end && <small className="ml-2 text-leaf">End</small>}</h3>
-                {[...posts].sort((a, b) => a.time.localeCompare(b.time)).map((item) => (
-                  <button type="button" key={itemKey(item)} draggable={!!date && !saving} onDragStart={(e) => { dragged.current = item; e.dataTransfer.setData("text/plain", itemKey(item)); }} onDragEnd={() => { dragged.current = null; setOver(""); }}
-                    onClick={() => { trigger.current = document.activeElement as HTMLElement; setOpen(itemKey(item)); }} aria-pressed={itemKey(item) === open}
-                    className="w-full rounded-xl border border-white/10 bg-ink px-3 py-2.5 text-left hover:border-white/30 focus-visible:outline-2 focus-visible:outline-leaf aria-pressed:border-leaf/70"
-                    style={{ borderLeft: `3px solid ${MARKET_COLOR[item.market] ?? "#9AA3AE"}` }}>
-                    <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-paper/65"><MarketBadge code={item.market} small />{item.time}<span className="ml-auto flex items-center gap-1 capitalize"><span className={`size-1.5 rounded-full ${STATUS_STYLE[item.status]}`} />{item.status}</span></span>
-                    <span className="line-clamp-2 text-sm font-semibold">{item.hook}</span>
-                    <span className="mt-1 block text-xs text-paper/55">{item.platform ? CHANNELS[item.platform] : "Choose platform"} · {PROMOTIONS[item.promotion ?? "organic"]}</span>
-                  </button>
-                ))}
-                {!posts.length && <p className="text-xs text-paper/50">No posts scheduled</p>}
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:px-6">
+            {[...days.entries()].map(([date, posts]) => (
+              <section key={date}>
+                <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-paper/55">
+                  {date ? dateLabel.format(new Date(date)) : "Dates"}
+                  {date && date === isoDay(new Date()) && <span className="rounded-full bg-leaf/20 px-2 py-0.5 normal-case tracking-normal text-leaf">Today</span>}
+                </h3>
+                <ul className="space-y-2">
+                  {posts.map((item) => (
+                    <li key={itemKey(item)} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-ink px-3 py-2.5 ${itemKey(item) === open ? "border-leaf/70" : "border-white/10 hover:border-white/25"}`}
+                      style={{ borderLeft: `3px solid ${MARKET_COLOR[item.market] ?? "#9AA3AE"}` }}>
+                      <button type="button" className="flex min-w-0 flex-1 basis-64 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-leaf"
+                        onClick={() => { trigger.current = document.activeElement as HTMLElement; setOpen(itemKey(item)); }} aria-pressed={itemKey(item) === open}>
+                        <span className="w-11 shrink-0 text-sm font-semibold tabular-nums">{item.time}</span>
+                        <MarketBadge code={item.market} small />
+                        <span className="line-clamp-1 min-w-0 text-sm font-medium">{item.hook}</span>
+                      </button>
+                      <div className="flex items-center gap-1" role="group" aria-label="Platform">
+                        {(Object.keys(PLATFORM_SHORT) as Channel[]).map((ch) => (
+                          <button key={ch} type="button" aria-pressed={(item.platform ?? "tiktok") === ch} disabled={saving || item.status === "posted"}
+                            onClick={() => (item.platform ?? "tiktok") !== ch && void patchPost(item, { platform: ch })}
+                            className="rounded-full px-2.5 py-1 text-xs text-paper/55 hover:text-paper aria-pressed:bg-white/10 aria-pressed:text-paper disabled:opacity-60">{PLATFORM_SHORT[ch]}</button>
+                        ))}
+                      </div>
+                      {item.status === "posted" ? <span className="flex items-center gap-1 text-xs font-medium text-paper/80"><Check size={14} /> Posted</span>
+                        : item.status === "scheduled" ? <Button variant="soft" className="!min-h-8 !px-3 !py-1 text-xs" disabled={saving} onClick={() => void patchPost(item, { status: "posted" })}>Mark posted</Button>
+                        : <span className="flex items-center gap-1.5 text-xs text-paper/55"><span className="size-1.5 rounded-full bg-white/30" />Draft</span>}
+                    </li>
+                  ))}
+                </ul>
               </section>
             ))}
+            {!all.length && <p className="text-sm text-paper/60">No videos in this campaign yet. Make them in Campaign videos first.</p>}
           </div>
         )}
       </section>
@@ -168,10 +210,10 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
   const defaultDate = campaign ? postDate(campaign, item) : "";
   const [date, setDate] = useState(defaultDate);
   const [status, setStatus] = useState(item.status);
-  const [platform, setPlatform] = useState<Channel | "">(item.platform ?? "");
+  const [platform, setPlatform] = useState<Channel | "">(item.platform ?? "tiktok");
   const [promotion, setPromotion] = useState<Promotion>(item.promotion ?? "organic");
   const textChanged = hook.trim() !== item.hook || caption.trim() !== item.caption;
-  const dirty = textChanged || time !== item.time || date !== defaultDate || status !== item.status || platform !== (item.platform ?? "") || promotion !== (item.promotion ?? "organic");
+  const dirty = textChanged || time !== item.time || date !== defaultDate || status !== item.status || platform !== (item.platform ?? "tiktok") || promotion !== (item.promotion ?? "organic");
   useEffect(() => { heading.current?.focus(); }, []);
 
   async function preview() {

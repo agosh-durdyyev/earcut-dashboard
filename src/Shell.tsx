@@ -117,7 +117,10 @@ function Steps() {
     { n: 4, label: "Schedule and post", done: false, active: at === "calendar", onClick: () => go("/calendar") },
     { n: 5, label: "Invoice and payment", done: false, active: at === "deals" && campaignView, onClick: () => go("/deals?view=campaigns") },
   ];
-  const next = steps.find((s) => !s.done);
+  // Highlight the next step only when it lies ahead of where the user is, never behind the current page.
+  const activeIndex = steps.findIndex((s) => s.active);
+  const firstOpen = steps.findIndex((s) => !s.done);
+  const next = firstOpen > activeIndex ? steps[firstOpen] : undefined;
   return (
       <ol aria-label="Campaign steps" className="flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-1.5 text-sm">
         {steps.map((s, i) => (
