@@ -10,14 +10,14 @@ type ChatSummary = { chatId: string; title: string; updatedAt: string };
 
 const SUGGESTIONS = [
   "Write 3 POV hooks for the selected song",
-  "Make 5 English and 5 Romanian videos for the selected song",
+  "Make 6 Romanian videos for the selected song",
   "Make the videos more cinematic, with word-by-word lyrics",
   "Make the Spanish hooks more playful",
 ];
 // Composer shortcuts (like a media toolbar): each one drafts a message to finish and send.
 const QUICK: { icon: typeof Sparkles; label: string; draft?: string; to?: string }[] = [
   { icon: Link2, label: "Add song from link", to: "/songs" },
-  { icon: CalendarDays, label: "Prepare a campaign plan", draft: "Prepare a campaign plan for the selected song in English and Romanian, " },
+  { icon: CalendarDays, label: "Prepare a campaign plan", draft: "Prepare a campaign plan for the selected song, " },
   { icon: Sparkles, label: "Write hooks", draft: "Write 5 hooks for the selected song that " },
   { icon: Palette, label: "Change the look", draft: "Change the look of the selected plan's videos: " },
   { icon: Clapperboard, label: "Open videos", to: "/videos" },
@@ -110,7 +110,7 @@ export default function AgentView() {
             {!ui.length && (
               <div className="pt-6">
                 <p className="text-lg">Hi, I'm the Earcut agent.</p>
-                <p className="mt-3 text-paper/70">I can find hooks for your song, write hooks and captions in English and Romanian, direct the look of your videos, and edit or approve posts. Choose a song or plan, then tell me what you need.</p>
+                <p className="mt-3 text-paper/70">I can find hooks for your song, write Romanian hooks and captions, direct the look of your videos, and edit or approve posts. Choose a song or plan, then tell me what you need.</p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="min-h-10 rounded-xl border border-white/10 px-3 text-left text-sm text-paper/80 hover:border-leaf hover:text-paper">{s}</button>)}
                 </div>

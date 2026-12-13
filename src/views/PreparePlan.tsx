@@ -11,7 +11,7 @@ export function PreparePlan({ onClose, onSaved }: { onClose(): void; onSaved?(pl
   const navigate = useNavigate();
   const [songId, setSongId] = useState(selected ?? songs[0]?.songId ?? "");
   const languages = Object.keys(markets);
-  const [chosen, setChosen] = useState<string[]>(languages.length ? languages : ["EN", "RO"]);
+  const [chosen, setChosen] = useState<string[]>(languages.length ? languages : ["RO"]);
   const [count, setCount] = useState(5);
   const [brief, setBrief] = useState<Brief>(() => ({ ...defaultBrief(), background: footage ? "footage" : "clips" }));
   const [busy, setBusy] = useState(false);
