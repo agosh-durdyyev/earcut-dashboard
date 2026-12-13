@@ -359,13 +359,14 @@ function AiShots({ song, onChange }: { song: Song; onChange(s: Song): void }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">AI shots</p>
-          <p className="text-xs text-paper/50">{running ? `Generating ${st!.done} of ${st!.total}…` : !shots.length && (st?.state === "failed" || generated.length) ? "The last batch is incomplete. Regenerate it or choose another footage source." : shots.length ? "These shots are available for this song’s campaigns." : "Generate four shots from your lyrics for this song."}</p>
+          <p className="text-xs text-paper/50">{running ? `${st!.done} of ${st!.total} requests completed · ${st!.generated ?? 0} shots saved` : !shots.length && (st?.state === "failed" || generated.length) ? "The last batch is incomplete. Regenerate it or choose another footage source." : shots.length ? "These shots are available for this song’s campaigns." : "Generate four shots from your lyrics for this song."}</p>
+          {!running && st?.error && <p className="mt-1 text-xs text-[#f0a3ad]">{st.error}</p>}
           {error && <p className="mt-1 text-xs text-[#f0a3ad]">{error}</p>}
         </div>
         {!unlocked
           ? <Button variant="soft" onClick={() => navigate("/deals")}>Apply to a brand offer to unlock AI shots</Button>
           : aiVideo
-          ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Regenerate" : "Generate 4 shots"} <span className="text-xs opacity-70">~$1.60</span></>}</Button>
+          ? <Button onClick={start} disabled={running}>{running ? <><Spinner /> Generating…</> : <><Sparkles size={16} /> {shots.length ? "Regenerate" : "Generate 4 shots"} <span className="text-xs opacity-70">Paid generation</span></>}</Button>
           : <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-paper/60">AI video isn't connected yet</span>}
       </div>
       {running && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-leaf transition-all" style={{ width: `${Math.max(5, (st!.done / st!.total) * 100)}%` }} /></div>}

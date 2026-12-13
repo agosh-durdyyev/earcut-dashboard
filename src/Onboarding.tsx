@@ -27,7 +27,7 @@ export function Onboarding({ role, mode = "first", onClose }: { role: "artist" |
     reload(); onClose?.();
   };
   return (
-    <div role="dialog" aria-modal aria-label={mode === "edit" ? "Edit profile" : "Welcome to Earcut"} className="fixed inset-0 z-30 grid place-items-center bg-black/70 p-4">
+    <div onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }} role="dialog" aria-modal aria-label={mode === "edit" ? "Edit profile" : "Welcome to Earcut"} className="fixed inset-0 z-30 grid place-items-center bg-black/70 p-4">
       <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-panel p-6 shadow-2xl ring-1 ring-white/10 sm:p-8">
         {role === "artist"
           ? <ArtistFlow initial={{ ...emptyArtist(), ...profiles.artist }} edit={mode === "edit"} onClose={close} />

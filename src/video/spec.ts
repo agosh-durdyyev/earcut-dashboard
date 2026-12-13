@@ -48,4 +48,4 @@ export type SpecLook = {
   vignette: number;
   aiLabel?: boolean;
 };
-export type FootageCut = { src: string; from: number; to: number; offset: number };
+export type FootageCut = { src: string; from: number; to: number; offset: number; sourceDuration?: number };

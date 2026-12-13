@@ -14,6 +14,8 @@ import ClipsView from "./views/Clips";
 import DealsView from "./views/Deals";
 import MessagesView from "./views/Messages";
 import { api } from "./api";
+import { threadsForRole } from "./messaging";
+import type { Role } from "./auth";
 
 const NAV = [
   { to: "/deals", label: "Offers", icon: BadgeDollarSign },
@@ -31,12 +33,15 @@ const BRAND_NAV = [
 ];
 
 // Unread message count for the rail badge (polled; the inbox itself polls faster while open).
-function useUnread() {
+function useUnread(role: Role) {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const load = () => api<{ unread: number }>("/threads/unread").then((r) => setN(r.unread), () => {});
-    load(); const t = setInterval(load, 15000); return () => clearInterval(t);
-  }, []);
+    let active = true;
+    const load = () => api<{ threads: { as: Role; unread: number }[] }>("/threads").then((r) => {
+      if (active) setN(threadsForRole(r.threads, role).reduce((sum, t) => sum + t.unread, 0));
+    }, () => {});
+    load(); const t = setInterval(load, 15000); return () => { active = false; clearInterval(t); };
+  }, [role]);
   return n;
 }
 
@@ -45,11 +50,19 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
   const nav = isBrand ? BRAND_NAV : NAV;
   const [switching, setSwitching] = useState(false);
   const [editing, setEditing] = useState(false);
-  const unread = useUnread();
+  const [switchError, setSwitchError] = useState("");
+  const role = isBrand ? "brand" : "artist";
+  const unread = useUnread(role);
+  const go = useNavigate();
   async function toggleRole() {
-    setSwitching(true);
+    setSwitching(true); setSwitchError("");
     const role = isBrand ? "artist" : "brand";
-    try { await switchRole(role); onUser({ ...user, role }); } finally { setSwitching(false); }
+    try {
+      const next = await switchRole(role, user);
+      go("/deals", { replace: true });
+      onUser(next);
+    } catch (e) { setSwitchError((e as Error).message); }
+    finally { setSwitching(false); }
   }
   const { pathname } = useLocation();
   const title = TITLES["/" + pathname.split("/")[1]] ?? "Studio";
@@ -84,6 +97,7 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
             <h1 className="sr-only">{title}</h1>
             {isBrand ? <p className="text-sm font-semibold text-paper/80">Brand Studio</p> : <Steps />}
           </header>
+          {switchError && <p role="alert" className="px-4 py-2 text-sm text-red-400">{switchError}</p>}
           <main className="min-h-0 flex-1">
             <Routes>
               <Route path="/" element={<Navigate to="/deals" replace />} />
@@ -92,8 +106,8 @@ export default function Shell({ user, onSignOut, onUser }: { user: User; onSignO
               <Route path="/songs" element={<SongsView />} />
               <Route path="/videos" element={<VideosView />} />
               <Route path="/clips" element={<ClipsView />} />
-              <Route path="/messages" element={<MessagesView />} />
-              <Route path="/deals" element={<DealsView role={isBrand ? "brand" : "artist"} />} />
+              <Route path="/messages" element={<MessagesView role={role} />} />
+              <Route path="/deals" element={<DealsView accountId={user.sub} role={isBrand ? "brand" : "artist"} />} />
               <Route path="/brand" element={<BrandView />} />
               <Route path="*" element={<Navigate to="/deals" replace />} />
             </Routes>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowUpDown, BadgeDollarSign, CalendarClock, Check, ChevronDown, Clapperboard, Crown, FileText, Megaphone, MessageCircle, Trash2, X } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, API, type CampaignWindow, type Deal } from "../api";
+import { budgetError, deadlineError, today, filterBrandOffers } from "../offerTools";
 import { getToken } from "../auth";
 import { useStudio } from "../store";
 import { Button, Empty, Select, Spinner } from "../ui";
@@ -11,7 +12,8 @@ import { useProfile, type ArtistProfile } from "../profile";
 
 type Details = { deliverables?: number; deadline?: string; dos?: string; donts?: string; usage?: string; notes?: string; contactName?: string; contactRole?: string };
 type Contact = { name: string; role: string | null; picture: string | null };
-type Application = { applicationId: string; artistId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
+type ArtistEvidence = { genre?: string; bio?: string; audience?: string; site?: string; socials?: string; audioUrl?: string; markets?: string[] };
+type Application = { evidence?: ArtistEvidence; applicationId: string; artistId: string; artistName: string; songTitle: string | null; note: string | null; status: "pending" | "approved" | "rejected" };
 type Offer = {
   offerId: string; deal: Deal; details: Details; budget: string | null; amount: number | null; currency: string; status: string; brandName: string; brandContact?: Contact;
   mine: boolean; bid: boolean; targetName: string | null; targetUser: string | null; acceptedBy: string | null; acceptedName: string | null; acceptedByMe: boolean; planId: string | null; invoice: boolean;
@@ -43,15 +45,18 @@ async function downloadInvoice(offerId: string) {
 }
 
 // Brand owners post offers or bid for premium artists; artists apply, accept bids and download invoices.
-export default function DealsView({ role = "artist" }: { role?: "artist" | "brand" }) {
+export default function DealsView({ role = "artist", accountId }: { role?: "artist" | "brand"; accountId: string }) {
   const [params, setParams] = useSearchParams();
   const campaignsOnly = role === "artist" && params.get("view") === "campaigns";
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
   const [sort, setSort] = useState<Sort>("newest");
   const load = useCallback(() => api<{ offers: Offer[] }>("/offers").then((r) => setOffers(r.offers)).catch((e) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load]);
   const mine = offers?.filter((o) => o.mine) ?? [];
+  const visibleMine = sortOffers(filterBrandOffers(mine, query, status), sort);
   const bids = (offers?.filter((o) => !o.mine && o.bid && o.status === "open") ?? []).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
   const open = sortOffers(offers?.filter((o) => !o.mine && !o.bid && o.status === "open") ?? [], sort);
   const won = offers?.filter((o) => o.acceptedByMe) ?? [];
@@ -66,12 +71,18 @@ export default function DealsView({ role = "artist" }: { role?: "artist" | "bran
           <section>
             <h2 className="flex items-center gap-2 text-xl font-bold"><Megaphone size={20} /> Post an offer</h2>
             <p className="mt-1 text-sm text-paper/55">Be specific: artists apply against these terms, and the invoice uses them.</p>
-            <PostOffer onPosted={load} />
+            <PostOffer key={accountId} accountId={accountId} onPosted={load} />
           </section>
           <section>
             <h2 className="text-xl font-bold">Your offers</h2>
-            {mine.length ? <div className="mt-4 space-y-4">{mine.map((o) => <BrandOffer key={o.offerId} offer={o} onChange={load} />)}</div>
-              : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title="No offers yet" text="Post your first offer above." /></div>}
+            <div className="mt-3 flex flex-wrap gap-3">
+              <label className="min-w-48 flex-1 text-xs text-paper/60">Search offers<input className={FIELD} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Brand, product or artist" /></label>
+              <Select label="Offer status" value={status} onChange={setStatus}><option value="all">All statuses</option><option value="open">Open</option><option value="review">Needs review</option><option value="accepted">Accepted</option></Select>
+              <Select label="Sort your offers" value={sort} onChange={(v) => setSort(v as Sort)}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+            </div>
+            <p role="status" className="mt-2 text-xs text-paper/60">{visibleMine.length} of {mine.length} offers</p>
+            {visibleMine.length ? <div className="mt-4 space-y-4">{visibleMine.map((o) => <BrandOffer key={o.offerId} offer={o} onChange={load} />)}</div>
+              : <div className="mt-4"><Empty icon={<BadgeDollarSign />} title={mine.length ? "No matching offers" : "No offers yet"} text={mine.length ? "Try a different search or status." : "Post your first offer above."} /></div>}
           </section>
         </> : <>
           <div className="inline-flex gap-1 rounded-xl bg-white/[0.04] p-1" role="group" aria-label="Artist offers">
@@ -113,20 +124,6 @@ function Lines({ text }: { text: string }) {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2) return <>{text}</>;
   return <ul className="list-disc space-y-0.5 ps-4 marker:text-paper/30">{lines.map((l) => <li key={l}>{l}</li>)}</ul>;
-}
-
-function Terms({ o }: { o: Offer }) {
-  const d = o.details ?? {};
-  return (
-    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-      <dt className="text-paper/45">Budget</dt><dd className="font-semibold">{money(o)}</dd>
-      <dt className="text-paper/45">Deliverables</dt><dd>{d.deliverables ?? "–"} videos{d.deadline ? ` by ${d.deadline}` : ""}</dd>
-      {d.usage && <><dt className="text-paper/45">Usage</dt><dd><Lines text={d.usage} /></dd></>}
-      {d.dos && <><dt className="text-paper/45">Do</dt><dd><Lines text={d.dos} /></dd></>}
-      {d.donts && <><dt className="text-paper/45">Don't</dt><dd><Lines text={d.donts} /></dd></>}
-      {d.notes && <><dt className="text-paper/45">Notes</dt><dd><Lines text={d.notes} /></dd></>}
-    </dl>
-  );
 }
 
 // Budget, number of videos and the deadline: what artists compare offers on.
@@ -313,13 +310,14 @@ function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) 
           {o.status === "accepted" ? `Deal with ${o.acceptedName}` : o.bid ? `Bid to ${o.targetName}` : pending.length ? `${pending.length} to review` : "Open"}
         </span>
       </div>
-      <Terms o={o} />
+      <KeyFacts o={o} /><TermsDisclosure o={o} />
       {o.applications.length > 0 && (
         <ul className="mt-3 space-y-2 border-t border-white/[0.06] pt-3">
           {o.applications.map((a) => (
             <li key={a.applicationId} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold">{a.artistName}</span>
               {a.songTitle && <span className="text-paper/55">with “{a.songTitle}”</span>}
+              {<ArtistEvidenceView evidence={a.evidence} />}
               {a.note && <span className="w-full text-xs text-paper/55">“{a.note}”</span>}
               <span className="ml-auto flex items-center gap-2">
                 <MessageButton offerId={o.offerId} artistId={a.artistId} />
@@ -349,32 +347,43 @@ function BrandOffer({ offer: o, onChange }: { offer: Offer; onChange(): void }) 
   );
 }
 
-function PostOffer({ onPosted }: { onPosted(): void }) {
-  const [deal, setDeal] = useState<Deal>(emptyDeal());
-  const [d, setD] = useState({ deliverables: 3, deadline: "", dos: "", donts: "", usage: "Organic posts on the artist's TikTok, Instagram and YouTube for 30 days", notes: "", contactName: "", contactRole: "" });
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("EUR");
-  const [target, setTarget] = useState("");
+const newDraft = () => ({ deal: emptyDeal(), d: { deliverables: 3, deadline: "", dos: "", donts: "", usage: "Organic posts on the artist's TikTok, Instagram and YouTube for 30 days", notes: "", contactName: "", contactRole: "" }, amount: "", currency: "EUR", target: "" });
+function PostOffer({ onPosted, accountId }: { onPosted(): void; accountId: string }) {
+  const storageKey = `earcut.offer-draft.${accountId}`;
+  const [draft, setDraft] = useState(() => {
+    try { const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null"); return saved ? { ...newDraft(), ...saved, deal: { ...emptyDeal(), ...saved.deal }, d: { ...newDraft().d, ...saved.d } } as ReturnType<typeof newDraft> : newDraft(); } catch { return newDraft(); }
+  });
+  const { deal, d, amount, currency, target } = draft;
+  const setDeal = (deal: Deal) => setDraft((v) => ({ ...v, deal }));
+  const setD = (d: typeof draft.d) => setDraft((v) => ({ ...v, d }));
+  const setAmount = (amount: string) => setDraft((v) => ({ ...v, amount }));
+  const setCurrency = (currency: string) => setDraft((v) => ({ ...v, currency }));
+  const setTarget = (target: string) => setDraft((v) => ({ ...v, target }));
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => { try { sessionStorage.setItem(storageKey, JSON.stringify(draft)); setStorageError(false); } catch { setStorageError(true); } }, [draft, storageKey]);
+  const amountError = budgetError(amount), dateError = deadlineError(d.deadline);
   const [premium, setPremium] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => { api<{ artists: { id: string; name: string }[] }>("/artists/premium").then((r) => setPremium(r.artists)).catch(() => {}); }, []);
   async function post() {
+    if (!dealReady(deal) || amountError || dateError || d.deliverables < 1 || d.deliverables > 50 || !Number.isInteger(d.deliverables)) return;
     setBusy(true); setMsg("");
     try {
       await api("/offers", { method: "POST", body: JSON.stringify({ deal, details: d, amount: amount || undefined, currency, targetUser: target || undefined }) });
-      setDeal(emptyDeal()); setAmount(""); setTarget(""); setMsg(target ? "Bid sent." : "Posted. Artists can apply now."); onPosted();
+      setDraft(newDraft()); setMsg(target ? "Bid sent." : "Posted. Artists can apply now."); onPosted();
     } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   }
   const set = (p: Partial<typeof d>) => setD({ ...d, ...p });
   return (
     <div className="mt-4 space-y-4 rounded-2xl bg-ink p-4 ring-1 ring-white/[0.06]">
+      <p role="status" className="text-xs text-paper/60">{storageError ? "Draft could not be saved in this browser. Keep this page open." : "Draft saved in this tab for your account."}</p>
       <DealForm value={deal} onChange={setDeal} />
       <div className="grid gap-3 sm:grid-cols-4">
         <label className="text-xs text-paper/55">Videos<input type="number" min={1} max={50} value={d.deliverables} onChange={(e) => set({ deliverables: Number(e.target.value) || 1 })} className={`${FIELD} mt-1`} /></label>
-        <label className="text-xs text-paper/55">Deadline<input type="date" value={d.deadline} onChange={(e) => set({ deadline: e.target.value })} className={`${FIELD} mt-1 [color-scheme:dark]`} /></label>
-        <label className="text-xs text-paper/55">Budget<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="1500" className={`${FIELD} mt-1`} /></label>
+        <label className="text-xs text-paper/55">Deadline<input type="date" aria-label="Deadline" min={today()} aria-invalid={!!dateError} aria-describedby={dateError ? "deadline-error" : undefined} value={d.deadline} onChange={(e) => set({ deadline: e.target.value })} className={`${FIELD} mt-1 [color-scheme:dark]`} />{dateError && <span id="deadline-error" role="alert" className="block text-[#f0a3ad]">{dateError}</span>}</label>
+        <label className="text-xs text-paper/55">Budget<input aria-label="Budget" inputMode="decimal" value={amount} aria-invalid={!!amountError} aria-describedby={amountError ? "budget-error" : undefined} onChange={(e) => setAmount(e.target.value)} placeholder="1500" className={`${FIELD} mt-1`} />{amountError && <span id="budget-error" role="alert" className="block text-[#f0a3ad]">{amountError}</span>}</label>
         <label className="text-xs text-paper/55">Currency<select value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${FIELD} mt-1`}>{["EUR", "RON", "USD"].map((c) => <option key={c}>{c}</option>)}</select></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -391,9 +400,25 @@ function PostOffer({ onPosted }: { onPosted(): void }) {
             <option value="">All artists (open offer)</option>
             {premium.map((a) => <option key={a.id} value={a.id}>Bid to premium artist: {a.name}</option>)}
           </select></label>
-        <Button onClick={post} disabled={busy || !dealReady(deal)}>{busy ? <Spinner /> : null} {target ? "Send bid" : "Post offer"}</Button>
+        <Button onClick={post} disabled={busy || !dealReady(deal) || !!amountError || !!dateError || !Number.isInteger(d.deliverables) || d.deliverables < 1 || d.deliverables > 50}>{busy ? <Spinner /> : null} {target ? "Send bid" : "Post offer"}</Button>
       </div>
       {msg && <p className="text-sm text-paper/60">{msg}</p>}
     </div>
   );
+}
+
+function ArtistEvidenceView({ evidence: e }: { evidence?: ArtistEvidence }) {
+  return <details className="w-full rounded-xl bg-white/[0.03] p-3 text-xs">
+    <summary className="cursor-pointer font-semibold text-paper/80">Artist and song details</summary>
+    <div className="mt-2 space-y-2 text-paper/65">
+      {e?.bio && <p>{e.bio}</p>}
+      <p>Genre: {e?.genre || "Not provided"}</p>
+      <p>Audience: {e?.audience || "Not provided"}</p>
+      {e?.markets?.length ? <p>Campaign markets: {e.markets.join(", ")}</p> : null}
+      <p>Verified reach and engagement: not connected. Ask the artist for current figures.</p>
+      {e?.site && /^https?:\/\//i.test(e.site) && <a className="block underline" href={e.site} target="_blank" rel="noreferrer">Artist website</a>}
+      {e?.socials && <p className="whitespace-pre-line break-words">Official profiles: {e.socials}</p>}
+      {e?.audioUrl ? <audio controls preload="none" src={e.audioUrl} aria-label="Application song preview" className="w-full" /> : <p>Song preview unavailable.</p>}
+    </div>
+  </details>;
 }
