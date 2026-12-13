@@ -13,7 +13,6 @@ const ARTIST = {
     { src: "/artist/the-motans-live-2018.jpg", alt: "The Motans playing live in a studio with guitar, bass and drums", credit: "The Motans Live 2018 · CC BY 3.0 · Wikimedia Commons" },
     { src: "/artist/the-motans-2023.jpg", alt: "The Motans singing on stage in red and purple light", credit: "AutumnalForest · CC0 · Wikimedia Commons" },
     { src: "/artist/the-motans-awards-2021.jpg", alt: "The Motans performing to a large crowd at The Artist Awards 2021, black and white", credit: "Global Records, LLC · CC BY-SA 4.0 · Wikimedia Commons" },
-    { src: "/artist/denis-roabes-2018.jpg", alt: "Denis Roabeș of The Motans smiling in an interview", credit: "Denis Roabeș 2018 · CC BY 3.0 · Wikimedia Commons" },
     { src: "/artist/the-motans-portrait.jpg", alt: "The Motans, portrait in a dark suit and teal shirt", credit: "Press photo" },
   ],
 };
