@@ -50,7 +50,7 @@ export function EarcutVideo({ spec, audioUrl, voiceoverUrl, audioStart }: Earcut
       ))}
       <Filter kind={spec.style.filter} />
       {spec.style.look && <GradeOverlay look={spec.style.look} />}
-      <VideoBrand voiceLabel={voice?.label} aiLabel={!!spec.style.look?.aiLabel} />
+      {!spec.clean && <VideoBrand voiceLabel={voice?.label} aiLabel={!!spec.style.look?.aiLabel} />}
       {spec.partner && <PartnerTag brand={spec.partner.brand} />}
       {audioUrl && <Html5Audio src={audioUrl} trimBefore={Math.round((audioStart ?? spec.song.start) * fps)} volume={volume} />}
       {voice && voiceoverUrl && (

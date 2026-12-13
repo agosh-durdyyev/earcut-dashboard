@@ -32,6 +32,7 @@ export type VideoSpec = {
   footage?: FootageCut[]; // background clips on the video timeline, cut on the beat
   credits?: { author: string; page: string }[];
   partner?: { brand: string }; // paid partnership: shown as a tag for the whole video
+  clean?: boolean; // generated videos: footage and music only, no text, cards or logo (the partner tag stays)
   label: "ai_assisted";
   market?: string;
   source?: { hook: string; caption: string; template: string; look?: string; visuals?: string }; // the post (and look) this was built from; a change triggers a new version
