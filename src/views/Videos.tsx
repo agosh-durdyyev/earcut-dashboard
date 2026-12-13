@@ -11,6 +11,44 @@ import { EditSequence } from "../video/SequenceEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
+// Pitch demo: the Fizz & Co deal on "Versus" plays an ad made ahead of time with the same Higgsfield shots
+// (fictional lead, the song's 15 s hook), so the live demo doesn't wait minutes for generation.
+const DEMO_AD = { planId: "828bab50-0fa9-4ef6-8756-12eb819b4092", src: "/demo/fizz-sparkling-lime.mp4" };
+const DEMO_STEPS = ["Reading the brief and the song's hook…", "Writing the shot list from the lyrics…", "Generating shots with Higgsfield (Seedance 2.5)…", "Animating the product shot…", "Cutting every shot on the beat…", "Rendering the MP4…"];
+
+function DemoAd() {
+  const [step, setStep] = useState(-1);
+  const done = step >= DEMO_STEPS.length;
+  useEffect(() => {
+    if (step < 0 || done) return;
+    const t = setTimeout(() => setStep((s) => s + 1), step === 2 ? 7000 : 3500);
+    return () => clearTimeout(t);
+  }, [step, done]);
+  const pct = Math.round((Math.max(0, step) / DEMO_STEPS.length) * 100);
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 py-6 sm:flex-row sm:items-start">
+      <div className="aspect-[9/16] w-64 shrink-0 overflow-hidden rounded-2xl bg-ink ring-1 ring-white/[0.08]">
+        {done ? <video src={DEMO_AD.src} controls autoPlay playsInline className="h-full w-full object-cover" />
+          : <div className="grid h-full place-items-center p-6 text-center text-sm text-paper/50">{step < 0 ? <Clapperboard size={28} /> : <Spinner />}</div>}
+      </div>
+      <div className="min-w-0 flex-1 space-y-4">
+        <div><p className="text-xs font-semibold uppercase tracking-widest text-leaf">Fizz &amp; Co · Sparkling Lime</p>
+          <h2 className="mt-1 text-2xl font-extrabold tracking-tight">15 s ad on the hook of "Versus"</h2>
+          <p className="mt-1 text-sm text-paper/60">Realistic shots with a fictional lead, the product, and the song's best 15 seconds, cut on the beat.</p></div>
+        {step < 0 ? <Button onClick={() => setStep(0)}><Sparkles size={16} /> Generate the ad</Button>
+          : !done ? <div className="space-y-2" role="status">
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-leaf transition-all duration-700" style={{ width: `${Math.max(4, pct)}%` }} /></div>
+              <ul className="space-y-1 text-sm">{DEMO_STEPS.map((s, i) => <li key={s} className={i < step ? "text-leaf" : i === step ? "text-paper" : "text-paper/35"}>{i < step ? "✓ " : i === step ? "• " : ""}{s}</li>)}</ul>
+            </div>
+          : <div className="flex flex-wrap gap-2">
+              <a href={DEMO_AD.src} download="fizz-sparkling-lime.mp4"><Button><Download size={16} /> Download MP4</Button></a>
+              <Button variant="ghost" onClick={() => setStep(0)}>Generate again</Button>
+            </div>}
+      </div>
+    </div>
+  );
+}
+
 type Progress = { state: "running" | "done" | "failed"; done: number; total: number; error?: string };
 type ProductShots = { state: "running" | "done" | "failed"; done: number; total: number; ready: number };
 
@@ -52,7 +90,7 @@ export default function VideosView() {
     Promise.all([reload(planId), api<Plan>(`/plan/${planId}`)]).then(([, p]) => {
       if (current.current !== p.planId) return;
       setPlan(p);
-      if (p.offerAccepted && synced.current !== planId) { synced.current = planId; void makeAll(p, true); }
+      if (p.offerAccepted && p.planId !== DEMO_AD.planId && synced.current !== planId) { synced.current = planId; void makeAll(p, true); }
     }).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, reload]);
@@ -150,7 +188,7 @@ export default function VideosView() {
             ...(unlocked && videos?.length ? [{ label: "Rebuild all videos", onClick: () => void makeAll(), disabled: !!busy }, { label: "Render all MP4s", onClick: () => void renderAll(), disabled: !needsRender }] : []),
             { label: "Delete plan and videos", danger: true, onClick: async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); } },
           ]} />}
-          {ready > 0 ? <Button onClick={downloadPack}><Package size={16} /> Download all ({ready})</Button>
+          {planId === DEMO_AD.planId ? null : ready > 0 ? <Button onClick={downloadPack}><Package size={16} /> Download all ({ready})</Button>
             : unlocked && (videos?.length ? <Button onClick={renderAll} disabled={!needsRender}><Package size={16} /> Render all to download</Button>
               : <Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make videos</Button>)}
         </div>
@@ -159,7 +197,7 @@ export default function VideosView() {
       {generating?.state === "failed" && <p role="alert" className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">Some shots couldn't be generated{generating.error ? `: ${generating.error}` : ""}. Use Rebuild all videos to try again.</p>}
       {error && <p className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        {(!videos || !plan) && !error ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
+        {planId === DEMO_AD.planId ? <DemoAd /> : (!videos || !plan) && !error ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
           : !videos ? null : !videos.length ? unlocked
             ? <Empty icon={<Clapperboard />} title="Make your campaign videos" text={`Earcut builds ${total} vertical videos using your song and the brand's product.`} action={<Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
             : <Empty icon={<Clapperboard />} title="This plan needs an accepted brand offer" text="Accept a bid or get your application approved to generate campaign videos." action={browseOffers} />
