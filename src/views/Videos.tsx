@@ -11,19 +11,22 @@ import { EditSequence } from "../video/SequenceEditor";
 
 const busyStatus = (v: Video) => v.status === "queued" || v.status === "rendering";
 
+type ProductShots = { state: "running" | "done" | "failed"; done: number; total: number; ready: number };
+
 export default function VideosView() {
   const { plans, planId, setPlanId, loaded, footage, refresh } = useStudio();
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [voiceoverEnabled, setVoiceoverEnabled] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState("");
+  const [product, setProduct] = useState<ProductShots | null>(null);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const current = useRef(planId);
   current.current = planId;
 
   const reload = useCallback(async (id: string) => {
-    const v = await api<{ videos: Video[]; voiceoverEnabled?: boolean }>(`/videos?planId=${id}`);
+    const v = await api<{ videos: Video[]; voiceoverEnabled?: boolean; productShots?: ProductShots | null }>(`/videos?planId=${id}`);
     if (current.current === id) {
       setVideos((items) => {
         const previous = new Map(items?.map((item) => [item.videoId, item]));
@@ -33,6 +36,7 @@ export default function VideosView() {
         });
       });
       setVoiceoverEnabled(!!v.voiceoverEnabled);
+      setProduct(v.productShots ?? null);
     }
     return v.videos;
   }, []);
@@ -49,6 +53,18 @@ export default function VideosView() {
     }).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, reload]);
+
+  // Product shots are made in the background: check every few seconds, then rebuild the videos to use them.
+  const productRunning = product?.state === "running";
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (productRunning) { wasRunning.current = true; }
+    else if (wasRunning.current && product?.state === "done" && plan) { wasRunning.current = false; void makeAll(plan, true); }
+    if (!productRunning || !planId) return;
+    const t = setInterval(() => { reload(planId).catch(() => {}); }, 6000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productRunning, product?.state, planId, reload]);
 
   // poll while anything is rendering
   const anyBusy = !!videos?.some(busyStatus);
@@ -125,6 +141,7 @@ export default function VideosView() {
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {busy && <span className="flex items-center gap-2 text-sm text-paper/60"><Spinner /> {busy}</span>}
+          {productRunning && <span className="flex items-center gap-2 text-sm text-paper/60" role="status"><Spinner /> Making product shots {product!.done}/{product!.total}. Videos update when they're ready</span>}
           {plan?.deal && <span className="text-sm font-semibold text-leaf">{plan.deal.brand}</span>}
           {plan && <MoreMenu items={[
             ...(unlocked && videos?.length ? [{ label: "Rebuild all videos", onClick: () => void makeAll(), disabled: !!busy }, { label: "Render all MP4s", onClick: () => void renderAll(), disabled: !needsRender }] : []),
