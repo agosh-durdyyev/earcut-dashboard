@@ -6,7 +6,6 @@ import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 import { Preview } from "../video/Preview";
 import { EditVideoText } from "../video/TextEditor";
-import { LookPanel } from "./Look";
 import { EditSequence } from "../video/SequenceEditor";
 import { DEMO_ADS, type DemoAdInfo } from "../demoAds";
 
@@ -56,7 +55,7 @@ type Progress = { state: "running" | "done" | "failed"; done: number; total: num
 type ProductShots = { state: "running" | "done" | "failed"; done: number; total: number; ready: number };
 
 export default function VideosView() {
-  const { plans, planId, setPlanId, loaded, footage, refresh } = useStudio();
+  const { plans, planId, setPlanId, loaded, refresh } = useStudio();
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [voiceoverEnabled, setVoiceoverEnabled] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -86,14 +85,13 @@ export default function VideosView() {
   }, []);
 
   // Opening a plan builds any missing videos and rebuilds ones whose post, hook or look changed.
-  const synced = useRef("");
   useEffect(() => {
     setVideos(null); setPlan(null); setError("");
     if (!planId) return;
     Promise.all([reload(planId), api<Plan>(`/plan/${planId}`)]).then(([, p]) => {
       if (current.current !== p.planId) return;
       setPlan(p);
-      if (p.offerAccepted && !DEMO_ADS[p.planId] && synced.current !== planId) { synced.current = planId; void makeAll(p, true); }
+      // Ads are made with Higgsfield only: the built-in template generator no longer runs.
     }).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, reload]);
@@ -191,16 +189,15 @@ export default function VideosView() {
             ...(unlocked && videos?.length ? [{ label: "Rebuild all videos", onClick: () => void makeAll(), disabled: !!busy }, { label: "Render all MP4s", onClick: () => void renderAll(), disabled: !needsRender }] : []),
             { label: "Delete plan and videos", danger: true, onClick: async () => { await api(`/plans/${plan.planId}`, { method: "DELETE" }); await refresh(); } },
           ]} />}
-          {planId && DEMO_ADS[planId] ? null : ready > 0 ? <Button onClick={downloadPack}><Package size={16} /> Download all ({ready})</Button>
+          {planId ? null : ready > 0 ? <Button onClick={downloadPack}><Package size={16} /> Download all ({ready})</Button>
             : unlocked && (videos?.length ? <Button onClick={renderAll} disabled={!needsRender}><Package size={16} /> Render all to download</Button>
               : <Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make videos</Button>)}
         </div>
       </div>
-      {plan?.offerAccepted && <LookPanel key={plan.planId} plan={plan} footage={footage} onRestyled={(p) => { setPlan(p); if (videos?.length) void makeAll(p); }} />}
       {generating?.state === "failed" && <p role="alert" className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">Some shots couldn't be generated{generating.error ? `: ${generating.error}` : ""}. Use Rebuild all videos to try again.</p>}
       {error && <p className="mx-5 mt-3 rounded-xl bg-[#C84B5C]/15 px-3 py-2 text-sm text-[#f0a3ad]">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        {planId && DEMO_ADS[planId] ? <DemoAd key={planId} ad={DEMO_ADS[planId]} /> : (!videos || !plan) && !error ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
+        {planId && DEMO_ADS[planId] ? <DemoAd key={planId} ad={DEMO_ADS[planId]} /> : planId ? <Empty icon={<Sparkles />} title="Your ad is being made with Higgsfield" text="Realistic shots with a fictional lead on your song's hook, cut on the beat. It appears here when it's ready." /> : (!videos || !plan) && !error ? <div className="grid h-40 place-items-center text-paper/50"><Spinner /></div>
           : !videos ? null : !videos.length ? unlocked
             ? <Empty icon={<Clapperboard />} title="Make your campaign videos" text={`Earcut builds ${total} vertical videos using your song and the brand's product.`} action={<Button onClick={() => makeAll()} disabled={!!busy}><Sparkles size={16} /> Make all videos</Button>} />
             : <Empty icon={<Clapperboard />} title="This plan needs an accepted brand offer" text="Accept a bid or get your application approved to generate campaign videos." action={browseOffers} />

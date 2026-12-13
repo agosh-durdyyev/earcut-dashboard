@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowRight, CalendarCheck, CalendarDays, Check, Clapperboard, Copy, Download, X } from "lucide-react";
-import { api, MARKET_COLOR, TEMPLATE_LABEL, type CampaignWindow, type Channel, type Plan, type Post, type PostStatus, type Promotion, type Video } from "../api";
-import { Preview } from "../video/Preview";
+import { ArrowRight, CalendarCheck, CalendarDays, Check, Copy, Download, X } from "lucide-react";
+import { api, MARKET_COLOR, TEMPLATE_LABEL, type CampaignWindow, type Channel, type Plan, type Post, type PostStatus, type Promotion } from "../api";
 import { DEMO_ADS } from "../demoAds";
-import { EditVideoText } from "../video/TextEditor";
 import { useStudio } from "../store";
 import { Button, Empty, MarketBadge, Select, Spinner } from "../ui";
 
@@ -51,7 +49,6 @@ function CampaignCalendar({ planId }: { planId: string }) {
   const [bulk, setBulk] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [files, setFiles] = useState<Record<string, Video>>({});
   const [copied, setCopied] = useState("");
   const [brands, setBrands] = useState<Record<string, string>>({});
   const trigger = useRef<HTMLElement | null>(null);
@@ -59,9 +56,6 @@ function CampaignCalendar({ planId }: { planId: string }) {
 
   useEffect(() => {
     let mounted = true;
-    api<{ videos: Video[] }>(`/videos?planId=${planId}`).then(({ videos }) => {
-      if (mounted) setFiles(Object.fromEntries(videos.map((v) => [itemKey(v), v])));
-    }).catch(() => {});
     api<{ offers: { planId: string | null; acceptedByMe: boolean; deal: { brand: string } }[] }>("/offers").then(({ offers }) => {
       if (mounted) setBrands(Object.fromEntries(offers.filter((o) => o.planId && o.acceptedByMe).map((o) => [o.planId!, o.deal.brand])));
     }).catch(() => {});
@@ -202,11 +196,9 @@ function CampaignCalendar({ planId }: { planId: string }) {
                         ))}
                       </div>
                       <div className="flex items-center gap-1">
-                        {(() => { const f = files[itemKey(item)]; const ad = DEMO_ADS[planId]; return ad
+                        {(() => { const ad = DEMO_ADS[planId]; return ad
                           ? <a href={ad.src} download className="flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-paper/80 hover:bg-white/[0.06] hover:text-paper" title="Download MP4"><Download size={14} /> MP4</a>
-                          : f?.downloadUrl && !f.stale
-                          ? <a href={f.downloadUrl} className="flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-paper/80 hover:bg-white/[0.06] hover:text-paper" title="Download MP4"><Download size={14} /> MP4</a>
-                          : <button type="button" onClick={() => { setPlanId(planId); navigate("/videos"); }} className="min-h-8 rounded-full px-2.5 text-xs text-paper/55 hover:bg-white/[0.06] hover:text-paper" title="Render this video in Campaign videos">Render</button>; })()}
+                          : null; })()}
                         <button type="button" aria-label="Copy caption" title="Copy caption" className="grid size-8 place-items-center rounded-full text-paper/55 hover:bg-white/[0.06] hover:text-paper"
                           onClick={() => { void navigator.clipboard?.writeText(item.caption).then(() => { setCopied(itemKey(item)); setTimeout(() => setCopied(""), 1500); }); }}>
                           {copied === itemKey(item) ? <Check size={14} /> : <Copy size={14} />}
@@ -232,9 +224,7 @@ function CampaignCalendar({ planId }: { planId: string }) {
 function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, error }: { item: Item; campaign?: CampaignWindow; brand?: string; planId: string; onClose(): void; onSave(p: Partial<Post>): Promise<boolean>; saving: boolean; error: string }) {
   const { markets } = useStudio();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [video, setVideo] = useState<Video | null>(null);
-  const [loadingVideo, setLoadingVideo] = useState(false);
-  const [videoError, setVideoError] = useState("");
+  const videoError = "";
   const [hook, setHook] = useState(item.hook);
   const [caption, setCaption] = useState(item.caption);
   const [time, setTime] = useState(item.time);
@@ -247,19 +237,14 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
   const dirty = textChanged || time !== item.time || date !== defaultDate || status !== item.status || platform !== (item.platform ?? "tiktok") || promotion !== (item.promotion ?? "organic");
   useEffect(() => { heading.current?.focus(); }, []);
 
-  async function preview() {
-    setLoadingVideo(true); setVideoError("");
-    try { setVideo(await api<Video>("/videos", { method: "POST", body: JSON.stringify({ planId, market: item.market, index: item.index }) })); }
-    catch (e) { setVideoError((e as Error).message); }
-    finally { setLoadingVideo(false); }
-  }
+
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const patch: Partial<Post> = { hook: hook.trim(), caption: caption.trim(), time, status, promotion };
     if (date && date !== defaultDate) patch.scheduledDate = date;
     if (platform) patch.platform = platform;
-    if (await onSave(patch) && textChanged) setVideo(null);
+    await onSave(patch);
   }
 
   return (
@@ -291,8 +276,7 @@ function PostEditor({ item, campaign, brand, planId, onClose, onSave, saving, er
           </div>
           <p className="text-xs text-paper/55">{markets[item.market]?.tz?.replaceAll("_", " ")}{promotion === "boost" ? " · Boost the published post on the selected platform." : ""}</p>
           {DEMO_ADS[planId] ? <div className="mx-auto w-full max-w-[17rem]"><video src={DEMO_ADS[planId].src} controls playsInline className="aspect-[9/16] w-full rounded-xl bg-ink object-cover" /></div>
-            : video ? <div className="mx-auto w-full max-w-[17rem] space-y-2"><Preview spec={video.spec} audioUrl={video.previewAudioUrl ?? video.audioUrl} voiceoverUrl={video.voiceoverUrl} /><EditVideoText video={video} onSaved={setVideo} /></div>
-            : <Button type="button" variant="soft" className="w-full" onClick={preview} disabled={loadingVideo}>{loadingVideo ? <Spinner /> : <Clapperboard size={16} />} Preview video</Button>}
+            : <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-sm text-paper/60">The ad for this post is made with Higgsfield and appears here when it's ready.</p>}
           {videoError && <p role="alert" className="text-sm text-[#f0a3ad]">{videoError}</p>}
           <label className="block text-xs text-paper/65">Opening line<textarea required maxLength={200} value={hook} onChange={(e) => setHook(e.target.value)} rows={2} className={`${field} mt-1 block`} /></label>
           <label className="block text-xs text-paper/65">Caption<textarea maxLength={500} value={caption} onChange={(e) => setCaption(e.target.value)} rows={3} className={`${field} mt-1 block`} /></label>
